@@ -1,0 +1,18 @@
+# 分组规则：报告里"合并"视图把哪些网页算成一类；最下面还有程序改名
+# 每行写：包含的文字 => 分组名      不分大小写，从上往下第一条匹配的生效。# 开头是注释。
+# 用法：复制一份，改名为 groups.txt，再按自己的情况改。
+#
+# 记录程序会记下网址的域名（比如 youtube.com），网页会自动按域名分，一般不用写规则。
+# 这里的规则只是给域名起个好认的名字；没写的就直接显示域名。
+
+# ---- 给域名起名字 ----
+youtube.com => YouTube
+docs.google.com => Google Docs
+mail.google.com => Gmail
+wikipedia.org => 维基百科
+
+# ---- 程序改名：写 程序文件名.exe => 想显示的名字（文件名要写全，不分大小写）----
+explorer.exe => 文件资源管理器 / 桌面
+WindowsTerminal.exe => 终端
+Code.exe => VS Code
+Weixin.exe => 微信

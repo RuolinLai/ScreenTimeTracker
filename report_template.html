@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>电脑使用报告</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --text: #1f1e1c; --muted: #77736b;
+    --line: #e6e3dc; --idle: #e4e1da; --other: #b9b4aa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1a1918; --card: #242321; --text: #ecebe8; --muted: #9a968e;
+            --line: #34322f; --idle: #35332f; --other: #6b675f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, "Microsoft YaHei", sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 0 16px 60px; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
+           gap: 12px; flex-wrap: wrap; padding: 14px 0 12px; background: color-mix(in srgb, var(--bg) 88%, transparent);
+           backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .5px; }
+  h2 { font-size: 15px; margin: 0 0 14px; color: var(--text); font-weight: 600; }
+  .nav { display: flex; align-items: center; gap: 6px; position: relative; }
+  .btn { font: inherit; font-size: 14px; white-space: nowrap; padding: 6px 12px; border-radius: 999px;
+         border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; transition: background .15s; }
+  .btn:hover:not(:disabled) { background: var(--line); }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .btn.arr { padding: 6px 11px; font-size: 15px; line-height: 1.2; }
+  #pick { font-weight: 600; min-width: 150px; }
+  .cal { position: absolute; right: 0; top: calc(100% + 8px); width: 292px; padding: 14px; z-index: 10;
+         background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.14); }
+  .cal[hidden] { display: none; }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 600; }
+  .cal-head .btn { padding: 2px 10px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+  .cal-grid .wd { font-size: 12px; color: var(--muted); padding: 2px 0; }
+  .cal-grid button { font: inherit; font-size: 13px; height: 34px; border-radius: 8px; border: 2px solid transparent;
+                     background: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cal-grid button.has { color: var(--text); cursor: pointer; }
+  .cal-grid button.has:hover { border-color: var(--line); }
+  .cal-grid button.dark { color: #fff; }
+  .cal-grid button.sel { border-color: var(--text); font-weight: 700; }
+  .cal-grid button.today { text-decoration: underline; text-underline-offset: 3px; }
+  .cal-grid button:disabled { opacity: .45; }
+  .cal-note { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .week-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+  .week-nav .section-title { margin: 0; padding: 0; border: 0; }
+  .week-nav .btns { display: flex; gap: 6px; }
+  .row.none .name, .row.none .num { color: var(--muted); }
+  .pie-wrap { display: grid; grid-template-columns: 220px 1fr; gap: 28px; align-items: center; }
+  @media (max-width: 600px) { .pie-wrap { grid-template-columns: 1fr; justify-items: center; } }
+  .pie-wrap svg { width: 220px; height: 220px; display: block; }
+  .pie-wrap path { cursor: default; transition: opacity .15s; }
+  .pie-wrap svg:hover path:not(:hover) { opacity: .55; }
+  .pie-c1 { font-size: 22px; font-weight: 700; fill: var(--text); }
+  .pie-c2 { font-size: 12px; fill: var(--muted); }
+  .pie-list { list-style: none; margin: 0; padding: 0; width: 100%; }
+  .pie-list li { display: grid; grid-template-columns: 12px minmax(0,1fr) 72px 44px; gap: 10px; align-items: center;
+                 padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .pie-list li:first-child { border-top: 0; }
+  .pie-list i { width: 12px; height: 12px; border-radius: 3px; }
+  .pie-list .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pie-list .pct { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--card); color: var(--text); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; margin-top: 16px;
+          box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 18px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; }
+  .stat .v { font-size: 24px; font-weight: 700; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stat .k { color: var(--muted); font-size: 13px; }
+  .stat:first-child { background: var(--c1); border-color: var(--c1); color: #fff; }
+  .stat:first-child .k { color: rgba(255,255,255,.85); }
+  .timeline { position: relative; height: 34px; border-radius: 6px; background: var(--bg); overflow: hidden; }
+  .timeline div { position: absolute; top: 0; bottom: 0; }
+  .ticks { position: relative; height: 18px; font-size: 11px; color: var(--muted); }
+  .ticks span { position: absolute; transform: translateX(-50%); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 13px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+  .row { display: grid; grid-template-columns: minmax(0, 180px) 1fr 70px; align-items: center; gap: 10px; margin: 7px 0; }
+  .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { height: 12px; border-radius: 4px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .titles li { display: flex; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .titles li:first-child { border-top: 0; }
+  .titles ul { list-style: none; margin: 0; padding: 0; }
+  .titles .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .titles .a { color: var(--muted); font-size: 12px; }
+  #tip { position: fixed; pointer-events: none; background: var(--text); color: var(--bg); font-size: 12px;
+         padding: 5px 8px; border-radius: 6px; max-width: 320px; display: none; z-index: 9; }
+  .empty { color: var(--muted); }
+  .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .head h2 { margin: 0; }
+  .seg button { font: inherit; font-size: 13px; padding: 4px 12px; border: 1px solid var(--line);
+                background: var(--card); color: var(--muted); cursor: pointer; }
+  .seg button:first-child { border-radius: 8px 0 0 8px; }
+  .seg button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+  .seg button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .titles li.grp { cursor: pointer; }
+  .titles li.grp:hover { background: var(--bg); }
+  .titles .arrow { display: inline-block; width: 14px; color: var(--muted); }
+  .titles li.sub { padding-left: 26px; font-size: 13px; }
+  #tip { white-space: pre-line; }
+  :root { --c1:#257de0; --c2:#f47230; --c3:#00b894; --c4:#f2a600; --c5:#ee7fac; --c6:#008a17; --c7:#6a4ce2; --c8:#ec4647; }
+  @media (prefers-color-scheme: dark) {
+    :root { --c1:#338ced; --c2:#e76624; --c3:#00a888; --c4:#d28e05; --c5:#e24d8b; --c6:#0aac23; --c7:#9887ef; --c8:#eb6263; }
+  }
+  .row.pick { cursor: pointer; border-radius: 6px; padding: 2px 4px; margin: 3px -4px; }
+  .row.pick:hover { background: var(--bg); }
+  .row.pick.on .name { font-weight: 700; }
+  .table-wrap { overflow-x: auto; }
+  .grid-table { border-collapse: separate; border-spacing: 3px; width: 100%; font-variant-numeric: tabular-nums; }
+  .grid-table th { font-weight: 600; font-size: 13px; color: var(--muted); padding: 4px 6px; white-space: nowrap; }
+  .grid-table th.sel { color: var(--text); }
+  .grid-table td.name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 10px; }
+  .grid-table td.cell { text-align: center; border-radius: 6px; padding: 7px 6px; min-width: 64px; }
+  .grid-table tr.sum td { font-weight: 700; border-top: 1px solid var(--line); }
+  .section-title { font-size: 17px; margin: 0; }
+  .focus-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .focus-nums .v { font-size: 20px; font-weight: 700; }
+  .focus-nums .k { color: var(--muted); font-size: 13px; }
+  .note { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
+  .grid-table tr.head-row td { font-weight: 600; }
+  .cmp-sep { margin-top: 40px; border-top: 1px dashed var(--line); padding-top: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>电脑使用报告</h1>
+    <div class="nav">
+      <button class="btn arr" id="prev" title="前一天（←）">‹</button>
+      <button class="btn" id="pick" title="选日期">📅 <span id="pickLabel"></span> ▾</button>
+      <button class="btn arr" id="next" title="后一天（→）">›</button>
+      <div class="cal" id="cal" hidden>
+        <div class="cal-head"><button class="btn" id="calPrev">‹</button><span id="calTitle"></span><button class="btn" id="calNext">›</button></div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-note">颜色越深那天用得越久；灰色是没有记录</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="stats" id="stats"></div>
+
+  <section class="card">
+    <h2>专注度</h2>
+    <div class="focus-nums" id="focusNums"></div>
+    <div class="timeline" id="focusLine"></div>
+    <div class="ticks" id="focusTicks"></div>
+    <p class="note">专注度 = 连续停在同一项上 15 分钟以上的时间，占实际在用时间的百分比。中间切走不到 30 秒又回来，不算打断。
+      上面的条里，深色是连续 15 分钟以上的时段。注意：连续玩游戏、看视频也算"专注"，它只说明注意力碎不碎，不说明在干什么。</p>
+  </section>
+
+  <section class="card">
+    <h2>时间都花在哪了</h2>
+    <div class="pie-wrap"><div id="pie"></div><ul class="pie-list" id="pieList"></ul></div>
+  </section>
+
+  <section class="card">
+    <h2>一天的时间轴</h2>
+    <div class="timeline" id="timeline"></div>
+    <div class="ticks" id="ticks"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="card">
+    <h2>各程序用时</h2>
+    <div id="apps"></div>
+  </section>
+
+  <section class="card titles">
+    <div class="head">
+      <h2 id="titlesHead">具体在看什么</h2>
+      <div class="seg"><button id="mMerge" class="on">合并</button><button id="mDetail">明细</button></div>
+    </div>
+    <ul id="titles"></ul>
+  </section>
+
+  <div class="cmp-sep"><div class="week-nav">
+    <h2 class="section-title" id="cmpTitle">一周对比</h2>
+    <div class="btns"><button class="btn" id="wPrev">‹ 上一周</button><button class="btn" id="wThis">本周</button><button class="btn" id="wNext">下一周 ›</button></div>
+  </div></div>
+  <section class="card">
+    <h2>每天实际在用多久（点一下切换到那天）</h2>
+    <div id="dayBars"></div>
+  </section>
+  <section class="card">
+    <h2>用得最多的几项，每天各用多少分钟（颜色越深用得越多）</h2>
+    <div id="table" class="table-wrap"></div>
+  </section>
+
+  <div class="cmp-sep"><div class="week-nav"><h2 class="section-title">每周趋势</h2></div></div>
+  <section class="card">
+    <h2>每周平均每天多少分钟（只算有记录的天；颜色按每一行自己比较）</h2>
+    <div id="trend" class="table-wrap"></div>
+    <p class="note">最右边一周如果还没过完，平均数会跟着变。</p>
+  </section>
+</main>
+<div id="tip"></div>
+
+<script>
+const DATA = /*__DATA__*/{};
+const NAMES = /*__NAMES__*/{};
+const COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(i => `var(--c${i})`);
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, kids = []) => {
+  const e = Object.assign(document.createElement(tag), props);
+  kids.forEach(k => e.append(k));
+  return e;
+};
+const fmt = s => { const m = Math.round(s / 60), h = Math.floor(m / 60);
+  return h ? `${h}小时${m % 60}分` : `${m}分钟`; };
+const clock = s => `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}`;
+const nice = app => NAMES[app.toLowerCase()] || app.replace(/\.exe$/i, "");
+
+const days = Object.keys(DATA).sort().reverse();
+// 顶部：‹ 日期 › ，点日期弹出小日历；← → 键也能切
+let selectedDay = null, calMonth = null;
+function selectDay(d) {
+  selectedDay = d;
+  render(d);
+  const i = daysAsc.indexOf(d);
+  $("prev").disabled = i <= 0; $("next").disabled = i >= daysAsc.length - 1;
+  $("pickLabel").textContent = longLabel(d);
+  showWeek(weekStart(d));
+}
+function renderCal() {
+  const [y, m] = calMonth;
+  $("calTitle").textContent = `${y}年${m + 1}月`;
+  const first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate();
+  const max = Math.max(...daysAsc.map(dayTotal), 1);
+  const cells = "一二三四五六日".split("").map(w => el("div", { className: "wd", textContent: w }));
+  for (let i = 0; i < lead; i++) cells.push(el("div"));
+  for (let day = 1; day <= n; day++) {
+    const d = ds(new Date(y, m, day)), has = d in DATA;
+    const b = el("button", { textContent: day, disabled: !has, title: has ? `${d}  实际在用 ${fmt(dayTotal(d))}` : `${d}  没有记录` });
+    b.className = [has && "has", d === selectedDay && "sel", d === todayStr && "today"].filter(Boolean).join(" ");
+    if (has) {
+      const k = dayTotal(d) / max;
+      b.style.background = `color-mix(in srgb, var(--c1) ${Math.round(12 + k * 73)}%, transparent)`;
+      if (k > 0.55) b.classList.add("dark");
+      b.onclick = () => { selectDay(d); $("cal").hidden = true; };
+    }
+    cells.push(b);
+  }
+  $("calGrid").replaceChildren(...cells);
+  const firstData = daysAsc[0], lastData = daysAsc.at(-1);
+  $("calPrev").disabled = ds(first) <= firstData;
+  $("calNext").disabled = ds(new Date(y, m + 1, 0)) >= lastData;
+}
+function buildNav() {
+  const go = k => { const i = daysAsc.indexOf(selectedDay) + k; if (i >= 0 && i < daysAsc.length) selectDay(daysAsc[i]); };
+  $("prev").onclick = () => go(-1); $("next").onclick = () => go(1);
+  addEventListener("keydown", e => {
+    if (e.key === "Escape") $("cal").hidden = true;
+    if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1);
+  });
+  $("pick").onclick = e => {
+    e.stopPropagation();
+    const c = $("cal");
+    if (c.hidden) { const t = new Date(selectedDay + "T00:00"); calMonth = [t.getFullYear(), t.getMonth()]; renderCal(); }
+    c.hidden = !c.hidden;
+  };
+  const moveMonth = k => { const t = new Date(calMonth[0], calMonth[1] + k, 1); calMonth = [t.getFullYear(), t.getMonth()]; renderCal(); };
+  $("calPrev").onclick = () => moveMonth(-1); $("calNext").onclick = () => moveMonth(1);
+  $("cal").onclick = e => e.stopPropagation();
+  document.addEventListener("click", () => $("cal").hidden = true);
+  $("wPrev").onclick = () => showWeek(addDays(shownWeek, -7));
+  $("wNext").onclick = () => showWeek(addDays(shownWeek, 7));
+  $("wThis").onclick = () => showWeek(weekStart(daysAsc.at(-1)));
+}
+
+const tip = $("tip");
+function showTip(e, text) { tip.textContent = text; tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - 330) + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+
+function render(day) {
+  const segs = DATA[day] || [];
+  const byApp = {}, byTitle = {}, byGroup = {};
+  let total = 0, idle = 0;
+  for (const [a, b, app, title, grp = app] of segs) {
+    const d = b - a; total += d;
+    if (app === "idle") { idle += d; continue; }
+    byApp[app] = (byApp[app] || 0) + d;
+    const k = app + "\u0000" + title;
+    byTitle[k] = (byTitle[k] || 0) + d;
+    const g = byGroup[grp] || (byGroup[grp] = { total: 0, items: {} });
+    g.total += d; g.items[k] = (g.items[k] || 0) + d;
+  }
+  current = { byTitle, byGroup };
+  const active = total - idle;
+  const apps = Object.entries(byApp).sort((x, y) => y[1] - x[1]);
+  const color = {};
+  apps.forEach(([a], i) => color[a] = i < COLORS.length ? COLORS[i] : "var(--other)");
+  color.idle = "var(--idle)";
+
+  // 概览
+  const first = segs.length ? clock(segs[0][0]) : "-";
+  const last = segs.length ? clock(segs[segs.length - 1][1]) : "-";
+  $("stats").replaceChildren(
+    ...[[fmt(active), "实际在用"], [apps[0] ? nice(apps[0][0]) : "-", "用得最多"],
+        [fmt(idle), "开着但离开了"], [`${first} – ${last}`, "第一次 / 最后一次"]]
+      .map(([v, k]) => el("div", { className: "stat" }, [el("div", { className: "v", textContent: v }), el("div", { className: "k", textContent: k })])));
+
+  // 时间轴：只显示有记录的时间范围
+  const start = segs.length ? Math.floor(segs[0][0] / 3600) * 3600 : 0;
+  const end = segs.length ? Math.min(Math.ceil(segs[segs.length - 1][1] / 3600) * 3600, 86400) : 86400;
+  const span = Math.max(end - start, 3600);
+  $("timeline").replaceChildren(...segs.map(([a, b, app, title]) => {
+    const d = el("div");
+    d.style.left = ((a - start) / span * 100) + "%";
+    d.style.width = Math.max((b - a) / span * 100, 0.08) + "%";
+    d.style.background = color[app];
+    d.onmousemove = e => showTip(e, `${clock(a)}–${clock(b)}  ${app === "idle" ? "离开" : nice(app)}${title ? "\n" + title : ""}`);
+    d.onmouseleave = () => tip.style.display = "none";
+    return d;
+  }));
+  const ticks = [], step = span > 8 * 3600 ? 3 : 1;
+  for (let h = start / 3600; h <= end / 3600; h += step) {
+    ticks.push(el("span", { textContent: h + ":00", style: `left:${(h * 3600 - start) / span * 100}%` }));
+  }
+  $("ticks").replaceChildren(...ticks);
+  $("legend").replaceChildren(...apps.slice(0, COLORS.length).concat([["idle"]]).map(([a]) => {
+    const i = el("i"); i.style.background = color[a];
+    return el("span", {}, [i, a === "idle" ? "离开" : nice(a)]);
+  }));
+
+  // 各程序
+  const max = apps.length ? apps[0][1] : 1;
+  $("apps").replaceChildren(...(apps.length ? apps.slice(0, 15).map(([a, s]) => {
+    const bar = el("div", { className: "bar" });
+    bar.style.width = (s / max * 100) + "%"; bar.style.background = color[a];
+    return el("div", { className: "row" }, [el("div", { className: "name", textContent: nice(a), title: a }), el("div", {}, [bar]), el("div", { className: "num", textContent: fmt(s) })]);
+  }) : [el("div", { className: "empty", textContent: "这天没有记录" })]));
+
+  renderTitles();
+  renderPie(byGroup, active);
+  renderFocus(day, start, span);
+}
+
+function renderFocus(day, start, span) {
+  const f = focusOf(day);
+  const L = f.longest;
+  $("focusNums").replaceChildren(...[
+    [f.active ? Math.round(f.score * 100) + "%" : "-", "专注度"],
+    [L ? fmt(L.b - L.a) : "-", L ? `最长一次连续（${L.g}，${clock(L.a)} 开始）` : "最长一次连续"],
+    [f.deep.length + " 次", "连续 15 分钟以上"],
+    [f.active ? Math.round(f.perHour) + " 次" : "-", "平均每小时切换"],
+  ].map(([v, k]) => el("div", {}, [el("div", { className: "v", textContent: v }), el("div", { className: "k", textContent: k })])));
+  $("focusLine").replaceChildren(...f.runs.map(r => {
+    const d = el("div"), long = r.b - r.a >= FOCUS_MIN;
+    d.style.left = ((r.a - start) / span * 100) + "%";
+    d.style.width = Math.max((r.b - r.a) / span * 100, 0.08) + "%";
+    d.style.background = long ? "var(--c1)" : "color-mix(in srgb, var(--c1) 22%, transparent)";
+    d.onmousemove = e => showTip(e, `${clock(r.a)}–${clock(r.b)}  ${r.g}\n连续 ${fmt(r.b - r.a)}`);
+    d.onmouseleave = () => tip.style.display = "none";
+    return d;
+  }));
+  $("focusTicks").replaceChildren(...[...$("ticks").children].map(t => t.cloneNode(true)));
+}
+
+// 环形图：选中那天按网站 / 程序的占比，前 6 项 + 其他
+function renderPie(byGroup, active) {
+  const NS = "http://www.w3.org/2000/svg";
+  const mk = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const all = Object.entries(byGroup).map(([g, v]) => [g, v.total]).sort((x, y) => y[1] - x[1]);
+  const parts = all.slice(0, 6).map(([g, v], i) => [g, v, COLORS[i]]);
+  const rest = all.slice(6).reduce((s, [, v]) => s + v, 0);
+  if (rest > 0) parts.push([`其他（${all.length - 6} 项）`, rest, "var(--other)"]);
+  const root = mk("svg", { viewBox: "0 0 220 220" });
+  const cx = 110, cy = 110, R = 104, r = 66;
+  if (!active) {
+    root.append(mk("circle", { cx, cy, r: (R + r) / 2, fill: "none", stroke: "var(--line)", "stroke-width": R - r }));
+  }
+  let ang = -Math.PI / 2;
+  const pt = (a, rad) => `${cx + rad * Math.cos(a)},${cy + rad * Math.sin(a)}`;
+  parts.forEach(([g, v, c]) => {
+    const da = v / active * Math.PI * 2, a2 = ang + Math.min(da, Math.PI * 2 - 1e-4), big = da > Math.PI ? 1 : 0;
+    const p = mk("path", { d: `M${pt(ang, R)}A${R},${R} 0 ${big} 1 ${pt(a2, R)}L${pt(a2, r)}A${r},${r} 0 ${big} 0 ${pt(ang, r)}Z`,
+      fill: c, stroke: "var(--card)", "stroke-width": 2, "stroke-linejoin": "round" });
+    p.onmousemove = e => showTip(e, `${g}\n${fmt(v)}（${Math.round(v / active * 100)}%）`);
+    p.onmouseleave = () => tip.style.display = "none";
+    root.append(p); ang = a2;
+  });
+  const t1 = mk("text", { x: cx, y: cy + 4, "text-anchor": "middle", class: "pie-c1" }); t1.textContent = active ? fmt(active) : "无记录";
+  const t2 = mk("text", { x: cx, y: cy + 24, "text-anchor": "middle", class: "pie-c2" }); t2.textContent = "实际在用";
+  root.append(t1, t2);
+  $("pie").replaceChildren(root);
+  $("pieList").replaceChildren(...parts.map(([g, v, c]) => {
+    const i = el("i"); i.style.background = c;
+    return el("li", { title: g }, [i, el("span", { className: "n", textContent: g }),
+      el("span", { className: "num", textContent: fmt(v) }), el("span", { className: "pct", textContent: Math.round(v / active * 100) + "%" })]);
+  }));
+}
+
+// ===== 近几天对比 =====
+const WEEK = "日一二三四五六";
+const todayStr = (() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; })();
+const ds = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+const addDays = (d, k) => { const t = new Date(d + "T00:00"); t.setDate(t.getDate() + k); return ds(t); };
+const weekStart = d => addDays(d, -((new Date(d + "T00:00").getDay() + 6) % 7));   // 那周的周一
+const longLabel = d => `${+d.slice(5, 7)}月${+d.slice(8)}日 周${WEEK[new Date(d + "T00:00").getDay()]}` + (d === todayStr ? "（今天）" : "");
+const dayLabel = d => d === todayStr ? "今天" : `${+d.slice(5, 7)}/${+d.slice(8)} 周${WEEK[new Date(d + "T00:00").getDay()]}`;
+
+// 每天每个分组（网站 / 程序）用了多少秒，不算离开
+const daysAsc = days.slice().reverse();
+const perDay = {}, grand = {};
+for (const d of daysAsc) {
+  const t = perDay[d] = {};
+  for (const [a, b, app, , grp = app] of DATA[d]) {
+    if (app === "idle") continue;
+    t[grp] = (t[grp] || 0) + b - a;
+    grand[grp] = (grand[grp] || 0) + b - a;
+  }
+}
+// 专注度：把同一项（网站 / 程序）连着用的时间合成一段
+const FOCUS_MIN = 15 * 60;
+const focusCache = {};
+function focusOf(d) {
+  if (focusCache[d]) return focusCache[d];
+  const runs = [];
+  for (const [a, b, app, , grp = app] of DATA[d] || []) {
+    if (app === "idle") continue;
+    const r = runs.at(-1);
+    if (r && r.g === grp && a - r.b <= 10) { r.b = b; r.act += b - a; }
+    else runs.push({ g: grp, a, b, act: b - a });
+  }
+  // 中间夹着不到 30 秒的别的窗口（瞄一眼微信），前后又是同一项，算没打断
+  for (let i = 1; i < runs.length - 1;) {
+    const p = runs[i - 1], x = runs[i], n = runs[i + 1];
+    if (x.b - x.a < 30 && p.g === n.g && x.a - p.b <= 10 && n.a - x.b <= 10) {
+      p.b = n.b; p.act += x.act + n.act; runs.splice(i, 2);
+    } else i++;
+  }
+  const active = runs.reduce((s, r) => s + r.act, 0);
+  const deep = runs.filter(r => r.b - r.a >= FOCUS_MIN);
+  const longest = runs.reduce((m, r) => (!m || r.b - r.a > m.b - m.a) ? r : m, null);
+  return focusCache[d] = {
+    runs, deep, longest, active,
+    score: active ? deep.reduce((s, r) => s + r.act, 0) / active : 0,
+    perHour: active ? runs.length / (active / 3600) : 0,
+  };
+}
+const dayTotal = d => d in perDay ? Object.values(perDay[d]).reduce((x, y) => x + y, 0) : 0;
+
+// 一周对比：周一到周日，左右按钮看上一周 / 下一周；选某天时自动跳到那天所在的周
+let shownWeek = null;
+function showWeek(mon) {
+  shownWeek = mon;
+  const week = [...Array(7)].map((_, i) => addDays(mon, i));
+  $("cmpTitle").textContent = `一周对比 · ${+week[0].slice(5, 7)}/${+week[0].slice(8)} – ${+week[6].slice(5, 7)}/${+week[6].slice(8)}`;
+  $("wPrev").disabled = week[0] <= daysAsc[0];
+  $("wNext").disabled = week[6] >= daysAsc.at(-1);
+  $("wThis").disabled = mon === weekStart(daysAsc.at(-1));
+  renderDayBars(week);
+  renderTable(week);
+}
+
+// 每天总时长：单色横条，选中的那天颜色深，点一下切到那天
+function renderDayBars(week) {
+  const max = Math.max(...week.map(dayTotal), 1);
+  $("dayBars").replaceChildren(...week.map(d => {
+    const has = d in DATA, sel = d === selectedDay;
+    const bar = el("div", { className: "bar" });
+    bar.style.width = (dayTotal(d) / max * 100) + "%";
+    bar.style.background = sel ? "var(--c1)" : "color-mix(in srgb, var(--c1) 35%, transparent)";
+    const row = el("div", { className: "row" + (has ? " pick" : " none") + (sel ? " on" : "") }, [
+      el("div", { className: "name", textContent: dayLabel(d) }), el("div", {}, [bar]),
+      el("div", { className: "num", textContent: has ? fmt(dayTotal(d)) : "没有记录" })]);
+    if (has) row.onclick = () => selectDay(d);
+    return row;
+  }));
+}
+
+// 每项 × 每天的表格：格子写分钟数，用得越多颜色越深；只算这一周
+function renderTable(week) {
+  const sum = {};
+  week.forEach(d => Object.entries(perDay[d] || {}).forEach(([g, v]) => sum[g] = (sum[g] || 0) + v));
+  const items = Object.entries(sum).sort((x, y) => y[1] - x[1]).slice(0, 12).map(([g]) => g);
+  if (!items.length) { $("table").replaceChildren(el("div", { className: "empty", textContent: "这周没有记录。" })); return; }
+  const val = (d, g) => (perDay[d] || {})[g] || 0;
+  const max = Math.max(...items.flatMap(g => week.map(d => val(d, g))), 1);
+  const head = el("tr", {}, [el("th"), ...week.map(d => el("th", { textContent: dayLabel(d), className: d === selectedDay ? "sel" : "" }))]);
+  const rows = items.map(g => el("tr", {}, [el("td", { className: "name", textContent: g, title: g }),
+    ...week.map(d => {
+      const v = val(d, g), k = v / max, m = Math.round(v / 60);
+      const td = el("td", { className: "cell", textContent: m ? m : "–", title: `${dayLabel(d)}  ${g}：${fmt(v)}` });
+      td.style.background = `color-mix(in srgb, var(--c1) ${Math.round(k * 85)}%, transparent)`;
+      if (k > 0.5) td.style.color = "#fff";
+      return td;
+    })]));
+  const total = el("tr", { className: "sum" }, [el("td", { className: "name", textContent: "合计（全部）" }),
+    ...week.map(d => el("td", { className: "cell", textContent: d in DATA ? Math.round(dayTotal(d) / 60) : "–" }))]);
+  $("table").replaceChildren(el("table", { className: "grid-table" }, [head, ...rows, total]));
+}
+
+// 每周趋势：每一列是一周，格子是那周平均每天的分钟数
+function renderTrend() {
+  const weeks = [];
+  for (const d of daysAsc) { const w = weekStart(d); if (weeks.at(-1)?.mon !== w) weeks.push({ mon: w, days: [] }); weeks.at(-1).days.push(d); }
+  const avg = (w, f) => w.days.reduce((s, d) => s + f(d), 0) / w.days.length;
+  const items = Object.entries(grand).sort((x, y) => y[1] - x[1]).slice(0, 10).map(([g]) => g);
+  const rows = [
+    ["实际在用", w => avg(w, dayTotal) / 60, v => Math.round(v), true],
+    ["专注度", w => avg(w, d => focusOf(d).score) * 100, v => Math.round(v) + "%", true],
+    ["每小时切换", w => avg(w, d => focusOf(d).perHour), v => Math.round(v), true],
+    ...items.map(g => [g, w => avg(w, d => (perDay[d] || {})[g] || 0) / 60, v => Math.round(v) || "–", false]),
+  ];
+  const head = el("tr", {}, [el("th"), ...weeks.map(w => el("th", {
+    textContent: `${+w.mon.slice(5, 7)}/${+w.mon.slice(8)} 起`, title: `有记录 ${w.days.length} 天` }))]);
+  const trs = rows.map(([name, f, show, bold]) => {
+    const vals = weeks.map(f), max = Math.max(...vals, 1e-9);
+    return el("tr", { className: bold ? "head-row" : "" }, [el("td", { className: "name", textContent: name, title: name }),
+      ...vals.map(v => {
+        const k = v / max, td = el("td", { className: "cell", textContent: show(v) });
+        td.style.background = `color-mix(in srgb, var(--c${bold ? 2 : 1}) ${Math.round(k * 70)}%, transparent)`;
+        if (k > 0.6) td.style.color = "#fff";
+        return td;
+      })]);
+  });
+  $("trend").replaceChildren(el("table", { className: "grid-table" }, [head, ...trs]));
+}
+
+// 具体标题：合并（按网站/程序）或明细（每个窗口标题）
+let current = { byTitle: {}, byGroup: {} }, mode = "merge";
+const expanded = new Set();
+$("mMerge").onclick = () => { mode = "merge"; renderTitles(); };
+$("mDetail").onclick = () => { mode = "detail"; renderTitles(); };
+
+function titleRow(k, s, cls = "") {
+  const [app, title] = k.split("\u0000");
+  return el("li", { className: cls }, [el("span", { className: "num", textContent: fmt(s), style: "width:80px;text-align:left" }),
+    el("div", { className: "t", title }, [el("div", { textContent: title || "(无标题)" }), el("div", { className: "a", textContent: nice(app) })])]);
+}
+
+function renderTitles() {
+  $("mMerge").classList.toggle("on", mode === "merge");
+  $("mDetail").classList.toggle("on", mode === "detail");
+  const sortDesc = o => Object.entries(o).sort((x, y) => y[1] - x[1]);
+  if (mode === "detail") {
+    $("titlesHead").textContent = "具体在看什么（前 20）";
+    $("titles").replaceChildren(...sortDesc(current.byTitle).slice(0, 20).map(([k, s]) => titleRow(k, s)));
+    return;
+  }
+  $("titlesHead").textContent = "按网站 / 程序合并（点一下展开）";
+  const rows = [];
+  Object.entries(current.byGroup).sort((x, y) => y[1].total - x[1].total).slice(0, 20).forEach(([name, g]) => {
+    const items = sortDesc(g.items), isOpen = expanded.has(name);
+    const li = el("li", { className: "grp" }, [
+      el("span", { className: "num", textContent: fmt(g.total), style: "width:80px;text-align:left" }),
+      el("div", { className: "t" }, [el("div", {}, [el("span", { className: "arrow", textContent: isOpen ? "▾" : "▸" }), name]),
+        el("div", { className: "a", textContent: `${items.length} 个页面/窗口` })])]);
+    li.onclick = () => { isOpen ? expanded.delete(name) : expanded.add(name); renderTitles(); };
+    rows.push(li);
+    if (isOpen) items.slice(0, 30).forEach(([k, s]) => rows.push(titleRow(k, s, "sub")));
+  });
+  $("titles").replaceChildren(...rows);
+}
+
+if (days.length) { buildNav(); selectDay(days[0]); renderTrend(); }
+else document.querySelector("main").append(el("p", { className: "empty", textContent: "还没有任何记录。" }));
+</script>
+</body>
+</html>
