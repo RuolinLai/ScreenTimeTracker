@@ -18,13 +18,14 @@ import tkinter as tk
 from datetime import datetime
 
 import pystray
-from PIL import Image, ImageDraw
+from PIL import ImageTk
 
 import settings as S
 import tracker as T
 import ui_theme as U
 
-WIDTH = 340    # 面板宽度（设计像素）
+WIDTH = 372    # 面板宽度（设计像素）
+B = U.BLACK    # 经典黑配色
 
 
 def make_icon(paused):
@@ -45,6 +46,8 @@ class TrayIcon(pystray.Icon):
 
 
 class Panel:
+    """点托盘图标弹出来的黑色面板。整块用 PIL 画成一张图（U.Painter），按钮的悬停效果另外贴小图"""
+
     def __init__(self, root, rec, actions):
         self.root, self.rec, self.actions = root, rec, actions
         self.win = None
@@ -66,12 +69,20 @@ class Panel:
 
     def show(self):
         U.init(self.root, self.lang)
-        w = self.win = tk.Toplevel(self.root, bg=U.C["surface"])
+        w = self.win = tk.Toplevel(self.root, bg=B["bg"])
         w.overrideredirect(True)
         w.attributes("-topmost", True, "-alpha", 0.0)
-        self.build(w)
-        w.update()   # 让卡片先按内容算好高度，再量整个面板
-        W, H = U.px(WIDTH), self.outer.winfo_reqheight()
+        img, H, self.buttons = self.paint()
+        W = U.px(WIDTH)
+        cv = self.canvas = tk.Canvas(w, width=img.width, height=img.height, bg=B["bg"], highlightthickness=0, bd=0)
+        cv.pack()
+        self._img = ImageTk.PhotoImage(img)
+        cv.create_image(0, 0, image=self._img, anchor="nw")
+        self.hover_item, self.hovered = None, None
+        cv.bind("<Motion>", self._motion)
+        cv.bind("<Leave>", lambda e: self._set_hover(None))
+        cv.bind("<ButtonRelease-1>", self._click)
+        H = img.height
         # 放在任务栏上方、鼠标附近
         area = wt.RECT()
         ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0)   # SPI_GETWORKAREA
@@ -127,122 +138,232 @@ class Panel:
         self.hide()
         self.actions[name]()
 
-    # ---- 内容 ----
-    def build(self, w):
-        C, px, lang = U.C, U.px, self.lang
-        s = self.rec.settings.get()
+    # ---- 按钮：鼠标移上去换成"悬停"那张小图 ----
+    def _hit(self, e):
+        s = U.SCALE
+        for b in self.buttons:
+            x, y, w, h = b["rect"]
+            if x * s <= e.x <= (x + w) * s and y * s <= e.y <= (y + h) * s:
+                return b
+        return None
+
+    def _motion(self, e):
+        self._set_hover(self._hit(e))
+
+    def _set_hover(self, b):
+        if b is self.hovered:
+            return
+        self.hovered = b
+        if self.hover_item:
+            self.canvas.delete(self.hover_item)
+            self.hover_item = None
+        self.canvas.configure(cursor="hand2" if b else "")
+        if b:
+            x, y, w, h = b["rect"]
+            self._hover_img = ImageTk.PhotoImage(self.button_image(b, hover=True))
+            self.hover_item = self.canvas.create_image(round(x * U.SCALE), round(y * U.SCALE),
+                                                       image=self._hover_img, anchor="nw")
+
+    def _click(self, e):
+        b = self._hit(e)
+        if b:
+            self.run(b["action"])
+
+    def draw_button(self, P, b, x, y, hover=False):
+        _, _, w, h = b["rect"]
+        bg = b["hover"] if hover else b["bg"]
+        P.rect(x, y, w, h, h / 2, bg)
+        iw = P.measure(U.ICONS[b["icon"]], "icon", 13)
+        tw = P.measure(b["text"], "bold", 12.5) if b["text"] else 0
+        cx = x + (w - iw - tw - (6 if tw else 0)) / 2
+        P.text(cx, y + h / 2 + 1, U.ICONS[b["icon"]], "icon", 13, b["fg"], "lm")
+        if tw:
+            P.text(cx + iw + 6, y + h / 2, b["text"], "bold", 12.5, b["fg"], "lm")
+
+    def button_image(self, b, hover):
+        _, _, w, h = b["rect"]
+        P = U.Painter(w, h, B["board"])
+        self.draw_button(P, b, 0, 0, hover)
+        return P.image()
+
+    # ---- 画整块面板 ----
+    def paint(self):
+        lang, s = self.lang, self.rec.settings.get()
         cats = self.rec.category_totals()
         total = sum(cats.values())
-        fm = lambda sec: U.fmt_minutes(sec, lang)
+        foc = self.rec.focus
+        tt = self.t
+        W, pad = WIDTH, 16
+        P = U.Painter(W, 900, B["board"])
 
-        outer = tk.Frame(w, bg=C["surface"], padx=px(20), pady=px(18))
-        outer.pack(fill="both")
-        self.outer = outer
-        inner_w = px(WIDTH - 40)
+        def short(sec):
+            m = int(round(sec / 60))
+            return f"{m // 60}h{m % 60:02d}m" if m >= 60 and m % 60 else (f"{m // 60}h" if m >= 60 else f"{m}m")
 
-        # 顶部：名字 + 日期，右边是"记录中 / 已暂停"
-        top = tk.Frame(outer, bg=C["surface"])
-        top.pack(fill="x")
-        now = datetime.now()
-        wd = self.t("weekdays").split()[now.weekday()]
-        date = self.t("date", m=now.month, d=now.day, w=wd, mon=now.strftime("%b"))
-        U.label(top, self.t("app"), 11, weight="bold").pack(side="left")
-        U.label(top, "  " + date, 9, "text3").pack(side="left", pady=(px(2), 0))
-        chip = tk.Canvas(top, height=px(22), width=px(80), bg=C["surface"], highlightthickness=0)
-        chip.pack(side="right")
-        paused = self.rec.paused
-        txt = self.t("paused" if paused else "recording")
-        tw = tk.font.Font(font=U.f(8, "bold")).measure(txt) + px(26)
-        chip.configure(width=tw)
-        chip._img = U.rounded(tw, px(22), px(11), C["hover"] if paused else C["accent_soft"])
-        chip.create_image(0, 0, image=chip._img, anchor="nw")
-        dot = C["text3"] if paused else C["good"]
-        chip.create_oval(px(9), px(8), px(15), px(14), fill=dot, outline=dot)
-        chip.create_text(px(20), px(11), text=txt, anchor="w", font=U.f(8, "bold"),
-                         fill=C["text2"] if paused else C["accent"])
-
-        # 今天总共
-        U.label(outer, self.t("today_label"), 9, "text2").pack(anchor="w", pady=(px(16), 0))
-        U.label(outer, fm(total), 26, weight="bold", num=lang == "en").pack(anchor="w")
-
-        # 学习 / 娱乐 / 其他：一根分段横条 + 图例
-        bar = tk.Label(outer, bg=C["surface"], bd=0)
-        parts = [(cats[k] / total, C[k]) for k in U.CAT_KEYS] if total else []
-        bar._img = U.pill_bar(inner_w, px(8), parts, C["track"])
-        bar.configure(image=bar._img)
-        bar.pack(anchor="w", pady=(px(10), px(8)))
-        legend = tk.Frame(outer, bg=C["surface"])
-        legend.pack(fill="x")
-        for i, k in enumerate(U.CAT_KEYS):
-            cell = tk.Frame(legend, bg=C["surface"])
-            cell.grid(row=0, column=i, sticky="w")
-            legend.grid_columnconfigure(i, weight=1, uniform="c")
-            head = tk.Frame(cell, bg=C["surface"])
-            head.pack(anchor="w")
-            sw = tk.Canvas(head, width=px(8), height=px(8), bg=C["surface"], highlightthickness=0)
-            sw._img = U.rounded(px(8), px(8), px(2), C[k])
-            sw.create_image(0, 0, image=sw._img, anchor="nw")
-            sw.pack(side="left", padx=(0, px(6)))
-            U.label(head, self.t(k), 9, "text2").pack(side="left")
-            U.label(cell, fm(cats[k]), 10, weight="bold", num=lang == "en").pack(anchor="w")
-
-        # 目标进度
-        goals = [(k, s["goals"].get(key) or 0) for k, key in (("study", "study_min"), ("fun", "fun_max"))]
-        goals = [(k, g * 60) for k, g in goals if g]
-        if goals:
-            box = U.Card(outer, pad=12, radius=10, color=C["bg"], border=False)
-            box.pack(fill="x", pady=(px(16), 0))
-            for k, goal in goals:
-                used = cats[k]
-                done = used >= goal if k == "study" else used <= goal
-                row = tk.Frame(box.body, bg=C["bg"])
-                row.pack(fill="x", pady=px(3))
-                U.icon_label(row, "book" if k == "study" else "game", 11, "text2").pack(side="left")
-                U.label(row, " " + self.t(k), 9, "text").pack(side="left")
-                if k == "study":
-                    state = ("good", "check") if done else ("text2", None)   # 学习没达标只是"进行中"，不算警告
+        def big(x, y, sec, color, size=30):
+            """大号数字：1h 05m 或 12 分钟"""
+            m = int(round(sec / 60))
+            parts = ([(str(m // 60), True), ("h", False), (f"{m % 60:02d}", True), ("m", False)] if m >= 60
+                     else [(str(m), True), (tt("unit_min"), False)])
+            for txt, is_num in parts:
+                if is_num:
+                    x += P.text(x, y, txt, "num", size, color)
                 else:
-                    state = ("text2", None) if done else ("critical", "warning")
-                right = tk.Frame(row, bg=C["bg"])
-                right.pack(side="right")
-                if state[1]:
-                    U.icon_label(right, state[1], 9, state[0]).pack(side="right", padx=(px(4), 0))
-                U.label(right, self.t("goal_of", used=fm(used), goal=fm(goal)), 9, state[0] if state[1] else "text2",
-                        weight="bold").pack(side="right")
-                b = tk.Label(box.body, bg=C["bg"], bd=0)
-                color = C["critical"] if (k == "fun" and not done) else C[k]
-                b._img = U.pill_bar(inner_w - px(24), px(6), [(min(used / goal, 1), color)], C["track"])
-                b.configure(image=b._img)
-                b.pack(anchor="w", pady=(px(2), px(6)))
+                    x += P.text(x + 2, y, txt, "bold" if not txt.isascii() else "num2", size * .45, color) + 5
 
-        # 今天用得最多
-        U.label(outer, self.t("top_today"), 9, "text2").pack(anchor="w", pady=(px(16), px(4)))
-        top3 = self.rec.today.most_common(3)
-        if not top3:
-            U.label(outer, self.t("nothing_today"), 9, "text3").pack(anchor="w")
-        for g, sec in top3:
-            row = tk.Frame(outer, bg=C["surface"])
-            row.pack(fill="x", pady=px(3))
-            dot = tk.Canvas(row, width=px(6), height=px(6), bg=C["surface"], highlightthickness=0)
-            dot.create_oval(0, 0, px(6) - 1, px(6) - 1, fill=C[S.category(s, g)], outline="")
-            dot.pack(side="left", padx=(0, px(8)))
-            name = g if len(g) <= 26 else g[:25] + "…"
-            U.label(row, name, 10).pack(side="left")
-            U.label(row, fm(sec), 10, "text2", num=lang == "en").pack(side="right")
+        # 顶栏："屏幕时间"双色，右边是 记录中 / 已暂停
+        y = pad + 22
+        x = pad + 4 + P.text(pad + 4, y, tt("app_a"), "bold", 19, B["text"])
+        P.text(x, y, tt("app_b"), "bold", 19, B["study"])
+        paused = self.rec.paused
+        chip = tt("paused" if paused else "recording")
+        cw = P.measure(chip, "bold", 11) + 30
+        cx = W - pad - cw
+        P.rect(cx, y - 19, cw, 26, 13, "#26262b" if paused else "#10261f")
+        P.circle(cx + 13, y - 6, 3.5, B["muted"] if paused else B["study"])
+        P.text(cx + 22, y - 6, chip, "bold", 11, B["muted"] if paused else B["study"], "lm")
+        now = datetime.now()
+        wd = tt("weekdays").split()[now.weekday()]
+        P.text(pad + 4, y + 22, tt("date", m=now.month, d=now.day, w=wd, mon=now.strftime("%b")) + now.strftime("  %H:%M"),
+               "text", 11.5, B["muted"])
 
-        # 按钮
-        tk.Frame(outer, bg=C["line"], height=1).pack(fill="x", pady=(px(16), px(12)))
-        U.Button(outer, self.t("open_report"), icon="chart", kind="primary", width=inner_w, height=38,
-                 command=lambda: self.run("report")).pack(fill="x")
-        row = tk.Frame(outer, bg=C["surface"])
-        row.pack(fill="x", pady=(px(6), 0))
-        third = (inner_w - px(8)) // 3
-        for i, (key, icon, name) in enumerate((
-                ("btn_settings", "settings", "settings"),
-                ("btn_resume" if paused else "btn_pause", "play" if paused else "pause", "pause"),
-                ("btn_quit", "power", "quit"))):
-            U.Button(row, self.t(key), icon=icon, kind="ghost", width=third, height=34, size=9,
-                     command=lambda n=name: self.run(n)).pack(side="left", padx=(0 if i == 0 else px(4), 0))
+        # 今天实际在用：大数字 + 学习 / 娱乐 / 其他 分段条
+        y += 38
+        iw = W - 2 * pad
+        P.rect(pad, y, iw, 124, 18, "#121217", outline="#222229")
+        P.text(pad + 16, y + 26, tt("active_today"), "text", 11.5, B["muted"])
+        big(pad + 16, y + 70, total, B["text"], 40)
+        bx, by, bw = pad + 16, y + 84, iw - 32
+        parts = [(cats[k], B[k]) for k in ("study", "fun", "other") if cats[k]]
+        if parts:
+            xx = bx
+            for i, (v, c) in enumerate(parts):
+                ww = max(v / total * bw - (3 if i < len(parts) - 1 else 0), 3)
+                P.rect(xx, by, ww, 8, 3, c)
+                xx += ww + 3
+        else:
+            P.rect(bx, by, bw, 8, 3, B["track"])
+        lx = bx
+        for k in ("study", "fun", "other"):
+            P.rect(lx, by + 18, 8, 8, 2, B[k])
+            lx += 14 + P.text(lx + 14, by + 26, f"{tt(k)} {short(cats[k])}", "text", 11.5, B["soft"]) + 14
+
+        # 学习 / 娱乐：彩色大块
+        y += 124 + 10
+        tw_, th = (iw - 10) / 2, 112
+        goals = s.get("goals", {})
+        for col, k in enumerate(("study", "fun")):
+            x0 = pad + col * (tw_ + 10)
+            P.rect(x0, y, tw_, th, 18, B[k])
+            ink, dim = B["ink"], U.mix(B[k], B["ink"], .7)
+            P.text(x0 + 14, y + 24, tt(k), "bold", 12, dim)
+            used = cats[k]
+            goal = (goals.get("study_min" if k == "study" else "fun_max") or 0) * 60
+            big(x0 + 14, y + 62, used, ink, 30)
+            track = U.mix(B[k], B["ink"], .16)
+            if not goal:
+                P.text(x0 + tw_ - 14, y + 24, tt("no_goal"), "bold", 11, dim, "rs")
+                p = used / total if total else 0
+                P.rect(x0 + 14, y + th - 36, tw_ - 28, 7, 3.5, track)
+                if p:
+                    P.rect(x0 + 14, y + th - 36, max((tw_ - 28) * p, 7), 7, 3.5, ink)
+                P.text(x0 + 14, y + th - 12, tt("share", p=round(p * 100)), "bold", 11, dim)
+            elif k == "study":
+                # 半圆仪表：离目标还差多少
+                P.text(x0 + tw_ - 14, y + 24, tt("goal_short", t=short(goal)), "bold", 11, dim, "rs")
+                gx, gy, gr = x0 + tw_ - 14 - 34, y + th - 18, 34
+                P.arc(gx, gy, gr, 9, 180, 360, track)
+                k_ = min(used / goal, 1)
+                if k_ > 0:
+                    P.arc(gx, gy, gr, 9, 180, 180 + 180 * k_, ink)
+                P.text(gx, gy - 3, f"{round(used / goal * 100)}%", "num", 12, ink, "ms")
+                P.text(x0 + 14, y + th - 12, tt("reached") if used >= goal else tt("left", t=short(goal - used)),
+                       "bold", 11, dim)
+            else:
+                # 横条 + 上限刻度线，超出的部分画斜纹
+                over = used > goal
+                P.text(x0 + tw_ - 14, y + 24, tt("over" if over else "remain", t=short(abs(used - goal))), "bold", 11, dim, "rs")
+                lx, ly, lw, lh = x0 + 14, y + th - 24, tw_ - 28, 12
+                scale = used if over else goal * 1.25
+                mx = lx + goal / scale * lw
+                P.rect(lx, ly, lw, lh, 6, track)
+                if used:
+                    P.rect(lx, ly, max(min(used, goal) / scale * lw, lh), lh, 6, ink)
+                if over:
+                    P.hatch(mx, ly, lx + lw - mx, lh, 6, ink)
+                P.rect(mx - 1, ly - 14, 2, lh + 18, 1, "#ffffff")
+                lab = tt("limit_short", t=short(goal))
+                if mx - lx > lw * .6:
+                    P.text(mx - 5, ly - 5, lab, "bold", 10, ink, "rs")
+                else:
+                    P.text(mx + 5, ly - 5, lab, "bold", 10, ink, "ls")
+
+        # 专注度 / 用得最多：深色块
+        y += th + 10
+        th2 = 112
+        x0 = pad
+        P.rect(x0, y, tw_, th2, 18, B["tile"])
+        P.circle(x0 + 18, y + 19, 3.5, B["focus"])
+        P.text(x0 + 27, y + 24, tt("focus"), "bold", 12, B["text"])
+        if foc["longest"]:
+            P.text(x0 + tw_ - 14, y + 24, tt("longest", t=short(foc["longest"])), "text", 11, B["muted"], "rs")
+        if total:
+            xx = x0 + 14 + P.text(x0 + 14, y + 62, str(round(foc["score"] * 100)), "num", 30, B["text"])
+            P.text(xx + 2, y + 62, "%", "num2", 14, B["soft"])
+        else:
+            P.text(x0 + 14, y + 62, "-", "num", 30, B["muted"])
+        bx, by, bw, bh = x0 + 14, y + th2 - 34, tw_ - 28, 16
+        P.rect(bx, by, bw, bh, 5, B["idle"])
+        span = max(foc["end"] - foc["start"], 3600)
+        for a, b, deep in foc["runs"]:
+            rx = bx + (a - foc["start"]) / span * bw
+            rw = max((b - a) / span * bw, .6)
+            P.rect(rx, by, rw, bh, 0, B["focus"] if deep else U.mix(B["idle"], B["focus"], .3))
+        if foc["runs"]:
+            P.text(bx, by + bh + 13, time.strftime("%H:%M", time.gmtime(foc["start"])), "text", 9.5, B["muted"])
+            P.text(bx + bw, by + bh + 13, time.strftime("%H:%M", time.gmtime(min(foc["end"], 86399))), "text", 9.5, B["muted"], "rs")
+
+        x0 = pad + tw_ + 10
+        P.rect(x0, y, tw_, th2, 18, B["tile"])
+        P.circle(x0 + 18, y + 19, 3.5, B["gold"])
+        P.text(x0 + 27, y + 24, tt("top3"), "bold", 12, B["text"])
+        top = self.rec.today.most_common(3)
+        if not top:
+            P.text(x0 + 14, y + 56, tt("nothing_today"), "text", 11, B["muted"])
+        mx_ = top[0][1] if top else 1
+        for i, (g, sec) in enumerate(top):
+            ry = y + 50 + i * 22
+            tm = short(sec)
+            tmw = P.text(x0 + tw_ - 14, ry, tm, "num2", 11, B["muted"], "rs")
+            P.text(x0 + 14, ry, P.fit(g, "text", 11.5, tw_ - 34 - tmw), "text", 11.5, B["text"])
+            P.rect(x0 + 14, ry + 5, tw_ - 28, 4, 2, B["track"])
+            P.rect(x0 + 14, ry + 5, max((tw_ - 28) * sec / mx_, 4), 4, 2, B[S.category(s, g)])
+
+        # 胶囊按钮：打开报告（主色，占满剩下的宽度）+ 设置 / 暂停 / 退出
+        y += th2 + 14
+        bh = 40
+        small = [("btn_settings", "settings", "settings", B["hover"], B["press"], B["text"]),
+                 ("btn_resume" if paused else "btn_pause", "play" if paused else "pause", "pause",
+                  "#3a1820" if not paused else "#10261f", "#4a1f2a" if not paused else "#143328",
+                  B["fun"] if not paused else B["study"]),
+                 ("btn_quit", "power", "quit", B["hover"], B["press"], B["text"])]
+        widths = [P.measure(tt(k), "bold", 12.5) + P.measure(U.ICONS[ic], "icon", 13) + 30 for k, ic, *_ in small]
+        if sum(widths) + 3 * 8 + 120 > iw:   # 太挤就只留图标
+            widths = [bh] * 3
+            texts = [""] * 3
+        else:
+            texts = [tt(k) for k, *_ in small]
+        main_w = iw - sum(widths) - 3 * 8
+        buttons = [{"rect": (pad, y, main_w, bh), "text": tt("open_report"), "icon": "chart", "action": "report",
+                    "bg": B["study"], "hover": B["study_hover"], "fg": B["ink"]}]
+        xx = pad + main_w + 8
+        for (k, ic, act, bg, hv, fg), w_, txt in zip(small, widths, texts):
+            buttons.append({"rect": (xx, y, w_, bh), "text": txt, "icon": ic, "action": act, "bg": bg, "hover": hv, "fg": fg})
+            xx += w_ + 8
+        for b in buttons:
+            self.draw_button(P, b, b["rect"][0], b["rect"][1])
+        H = y + bh + pad
+        return P.image(H), H, buttons
 
 
 def run(rec):

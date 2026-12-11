@@ -102,11 +102,11 @@ class NavItem(tk.Canvas):
         self.delete("all")
         h = px(38)
         if self.selected or self.hover:
-            self._img = U.rounded(self.w, h, px(8), C["surface"] if self.selected else C["hover"])
+            self._img = U.rounded(self.w, h, h // 2, C["tile"] if self.selected else C["hover"])
             self.create_image(0, 0, image=self._img, anchor="nw")
         if self.selected:
-            self._bar = U.rounded(px(3), px(16), px(2), C["accent"])
-            self.create_image(px(2), (h - px(16)) // 2, image=self._bar, anchor="nw")
+            self._bar = U.rounded(px(6), px(6), px(3), C["accent"])
+            self.create_image(self.w - px(18), (h - px(6)) // 2, image=self._bar, anchor="nw")
         self.create_text(px(16), h // 2, text=U.ICONS[self.icon], font=U.icon_font(12),
                          fill=C["accent"] if self.selected else C["text2"], anchor="w")
         self.create_text(px(46), h // 2, text=self.text, font=U.f(10, "bold" if self.selected else "normal"),
@@ -151,14 +151,13 @@ class SettingsWindow:
         side.pack_propagate(False)
         brand = tk.Frame(side, bg=C["sidebar"])
         brand.pack(fill="x", padx=px(18), pady=(px(22), px(26)))
-        logo = tk.Canvas(brand, width=px(36), height=px(36), bg=C["sidebar"], highlightthickness=0)
-        logo._img = U.rounded(px(36), px(36), px(10), C["accent"])
-        logo.create_image(0, 0, image=logo._img, anchor="nw")
-        logo.create_text(px(18), px(18), text=U.ICONS["clock"], font=U.icon_font(14), fill=C["on_accent"])
-        logo.pack(side="left")
+        # "屏幕时间"双色标题，和报告、托盘面板一样
         names = tk.Frame(brand, bg=C["sidebar"])
-        names.pack(side="left", padx=px(10))
-        U.label(names, S.tr(self.lang, "app"), 11, weight="bold").pack(anchor="w")
+        names.pack(side="left", padx=px(4))
+        title = tk.Frame(names, bg=C["sidebar"])
+        title.pack(anchor="w")
+        U.label(title, S.tr(self.lang, "app_a"), 15, weight="bold", padx=0, bd=0).pack(side="left")
+        U.label(title, S.tr(self.lang, "app_b"), 15, "accent", weight="bold", padx=0, bd=0).pack(side="left")
         U.label(names, self.t("subtitle"), 9, "text3").pack(anchor="w")
 
         self.nav = {}
@@ -211,8 +210,9 @@ class SettingsWindow:
         body = tk.Frame(self.content, bg=C["bg"])
         body.pack(fill="both", expand=True, padx=px(36), pady=(px(30), px(36)))
         U.label(body, self.t(page + "_title"), 20, weight="bold").pack(anchor="w")
-        U.label(body, self.t(page + "_desc"), 10, "text2", wraplength=px(560), justify="left").pack(
-            anchor="w", pady=(px(6), px(22)))
+        desc = U.label(body, self.t(page + "_desc"), 10, "text2", wraplength=px(560), justify="left")
+        desc.pack(anchor="w", pady=(px(6), px(22)))
+        body.bind("<Configure>", lambda e: desc.configure(wraplength=max(e.width - px(8), px(200))), add="+")   # 跟着窗口宽度换行
         getattr(self, "page_" + page)(body)
 
     # ---- 保存：改完 0.4 秒后自动保存 ----
@@ -252,18 +252,15 @@ class SettingsWindow:
         stats.pack(fill="x", pady=(0, px(16)))
         self.count_labels = {}
         for i, k in enumerate(U.CAT_KEYS):
-            card = U.Card(stats, pad=14)
+            solid = k != "other"
+            bg = C[k] if solid else C["surface"]
+            card = U.Card(stats, pad=16, color=bg)
             card.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else px(12), 0))
             stats.grid_columnconfigure(i, weight=1, uniform="s")
-            head = tk.Frame(card.body, bg=C["surface"])
-            head.pack(anchor="w")
-            dot = tk.Canvas(head, width=px(10), height=px(10), bg=C["surface"], highlightthickness=0)
-            dot._img = U.rounded(px(10), px(10), px(3), C[k])
-            dot.create_image(0, 0, image=dot._img, anchor="nw")
-            dot.pack(side="left", padx=(0, px(8)))
-            U.label(head, self.t("n_" + k), 9, "text2").pack(side="left")
-            lab = U.label(card.body, "", 16, weight="bold")
-            lab.pack(anchor="w", pady=(px(4), 0))
+            tk.Label(card.body, text=self.t("n_" + k), bg=bg, fg=U.mix(bg, C["on_accent"], .7) if solid else C["text2"],
+                     font=U.f(9, "bold")).pack(anchor="w")
+            lab = tk.Label(card.body, text="", bg=bg, fg=C["on_accent"] if solid else C["text"], font=U.f(18, "bold"))
+            lab.pack(anchor="w", pady=(px(2), 0))
             self.count_labels[k] = lab
         self._update_counts()
 
@@ -315,7 +312,7 @@ class SettingsWindow:
             U.label(box, self.t("none_found"), 10, "text3").pack(anchor="w", padx=px(12), pady=px(12))
         cats = TEXT[self.lang]["cat"]
         options = [(k, cats[k]) for k in U.CAT_KEYS]
-        colors = {"study": C["study"], "fun": C["fun"], "other": C["text3"]}
+        colors = {"study": C["study"], "fun": C["fun"], "other": C["text2"]}
         for i, g in enumerate(names[:MAX_ROWS]):
             if i:
                 tk.Frame(box, bg=C["line"], height=1).pack(fill="x", padx=px(12))
@@ -346,9 +343,9 @@ class SettingsWindow:
             card.pack(fill="x", pady=(0, px(12)))
             row = card.body
             tile = tk.Canvas(row, width=px(40), height=px(40), bg=C["surface"], highlightthickness=0)
-            tile._img = U.rounded(px(40), px(40), px(10), C[color])
+            tile._img = U.rounded(px(40), px(40), px(20), C[color])
             tile.create_image(0, 0, image=tile._img, anchor="nw")
-            tile.create_text(px(20), px(20), text=U.ICONS[icon], font=U.icon_font(15), fill="#ffffff")
+            tile.create_text(px(20), px(20), text=U.ICONS[icon], font=U.icon_font(15), fill=C["on_accent"])
             tile.pack(side="left")
             U.Stepper(row, self.s["goals"].get(key) or 0, lambda v, k=key: self._set_goal(k, v), step=10,
                       off_text=self.t("off"), unit=unit).pack(side="right")
@@ -435,7 +432,7 @@ class SettingsWindow:
         files = tk.Frame(card.body, bg=C["surface"])
         files.pack(fill="x", pady=(px(12), 0))
         for name in ("groups.txt", "aliases.txt", "not_away.txt"):
-            tk.Label(files, text=name, bg=C["hover"], fg=C["text2"], font=("Cascadia Mono", 9),
+            tk.Label(files, text=name, bg=C["tile"], fg=C["text2"], font=("Cascadia Mono", 9),
                      padx=px(8), pady=px(3)).pack(side="left", padx=(0, px(6)))
         U.Button(files, self.t("open_folder"), icon="folder", kind="soft", height=32, size=9,
                  command=lambda: os.startfile(S.HERE)).pack(side="right")

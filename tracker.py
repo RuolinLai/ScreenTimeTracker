@@ -165,14 +165,50 @@ def single_instance():
     return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
 
 
-def today_usage(db, day):
-    """今天每个分组用了多少秒（不算离开），算法和报告一样"""
+FOCUS_MIN = 15 * 60   # 连续停在同一项上这么久，才算一段"专注"
+
+
+def focus_stats(segs, groups):
+    """专注度，算法和报告里的 focusOf 一样：同一项连着用的时间合成一段，
+    中间夹着不到 30 秒的别的窗口、前后又是同一项，算没打断"""
+    runs = []   # [分组, 开始, 结束, 实际在用秒数]
+    for a, b, app, title, site in segs:
+        if app == "idle":
+            continue
+        g = group_of(app, title, site, groups)
+        if runs and runs[-1][0] == g and a - runs[-1][2] <= 10:
+            runs[-1][2] = b
+            runs[-1][3] += b - a
+        else:
+            runs.append([g, a, b, b - a])
+    i = 1
+    while i < len(runs) - 1:
+        p, x, n = runs[i - 1], runs[i], runs[i + 1]
+        if x[2] - x[1] < 30 and p[0] == n[0] and x[1] - p[2] <= 10 and n[1] - x[2] <= 10:
+            p[2] = n[2]
+            p[3] += x[3] + n[3]
+            del runs[i:i + 2]
+        else:
+            i += 1
+    active = sum(r[3] for r in runs)
+    deep = sum(r[3] for r in runs if r[2] - r[1] >= FOCUS_MIN)
+    return {
+        "score": deep / active if active else 0,
+        "longest": max((r[2] - r[1] for r in runs), default=0),
+        "runs": [(r[1], r[2], r[2] - r[1] >= FOCUS_MIN) for r in runs],
+        "start": segs[0][0] if segs else 0, "end": segs[-1][1] if segs else 0,
+    }
+
+
+def today_stats(db, day):
+    """今天每个分组用了多少秒（不算离开）+ 专注度，算法和报告一样"""
     groups = load_aliases(GROUP_FILE)
+    segs = load_day(db, day, load_aliases(), load_not_away())
     use = Counter()
-    for a, b, app, title, site in load_day(db, day, load_aliases(), load_not_away()):
+    for a, b, app, title, site in segs:
         if app != "idle":
             use[group_of(app, title, site, groups)] += b - a
-    return use
+    return use, focus_stats(segs, groups)
 
 
 class Recorder:
@@ -183,6 +219,7 @@ class Recorder:
         self.stopped = threading.Event()
         self.settings = S.Watcher()
         self.today = Counter()         # 分组 -> 今天用了多少秒
+        self.focus = focus_stats([], {})   # 今天的专注度（托盘面板用）
         self.on_update = lambda: None  # 托盘用：今天的用量更新后调用
 
     def category_totals(self):
@@ -202,7 +239,7 @@ class Recorder:
                     self.tick(db, reminder)
                 if time.time() - last_sum >= 60:
                     last_sum = time.time()
-                    self.today = today_usage(db, datetime.now().strftime("%Y-%m-%d"))
+                    self.today, self.focus = today_stats(db, datetime.now().strftime("%Y-%m-%d"))
                     self.on_update()
             except Exception:
                 pass  # 比如数据库暂时被占用，跳过这一次，别让程序崩掉

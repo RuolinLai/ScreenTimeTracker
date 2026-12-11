@@ -5,336 +5,307 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>电脑使用报告</title>
 <style>
-  /* ===== 设计变量：和托盘面板、设置窗口同一套（ui_theme.py） ===== */
+  /* ===== 设计变量：经典黑（和托盘面板、设置窗口同一套，见 ui_theme.py） ===== */
   :root {
-    color-scheme: light;
-    --bg: #f4f4f7; --card: #ffffff; --card-2: #f8f8fb; --text: #1a1a1f; --muted: #6b6b76; --faint: #9a9aa4;
-    --line: #e7e7ed; --idle: #ececf1; --other: #c4c4cc; --hover: #f2f2f6;
-    --accent: #5b4bdb; --accent-2: #8a5cf0; --hero-1: #5b4bdb; --hero-2: #8a5cf0; --accent-soft: #ecebfc; --on-accent: #ffffff;
-    --study: #257de0; --fun: #f47230; --good: #0e7a23; --good-mark: #0aac23; --critical: #d33435;
-    --c1:#257de0; --c2:#f47230; --c3:#00b894; --c4:#f2a600; --c5:#ee7fac; --c6:#008a17; --c7:#6a4ce2; --c8:#ec4647;
-    --radius: 16px; --radius-sm: 10px;
-    --shadow: 0 1px 2px rgba(20, 20, 40, .04), 0 4px 16px rgba(20, 20, 40, .04);
-    --shadow-hover: 0 2px 4px rgba(20, 20, 40, .05), 0 12px 32px rgba(20, 20, 40, .08);
+    color-scheme: dark;
+    --bg: #000; --board: #0f0f12; --tile: #1c1c1f; --tile-2: #141418; --line: #24242a; --hover: #1e1e23;
+    --text: #f4f4f6; --muted: #8b8b93; --soft: #c9c9cf; --ink: #0b0b0e;
+    --study: #5fe0c8; --fun: #ff6b8b; --focus: #b4a6ff; --gold: #f2c46d; --other: #62626b; --idle: #26262b;
+    --seq: #6f5fe6;
+    --c1:#338ced; --c2:#e76624; --c3:#00a888; --c4:#d28e05; --c5:#e24d8b; --c6:#0aac23; --c7:#9887ef; --c8:#eb6263;
+    --radius: 30px; --radius-tile: 20px;
     --ease: cubic-bezier(.2, .8, .2, 1);
     --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
     --font-num: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      color-scheme: dark;
-      --bg: #141417; --card: #1f1f24; --card-2: #25252b; --text: #ededf0; --muted: #a2a2ad; --faint: #73737d;
-      --line: #2e2e35; --idle: #2a2a30; --other: #55555e; --hover: #28282e;
-      --accent: #9887ef; --accent-2: #b48cf5; --hero-1: #4434b8; --hero-2: #6f3fcf; --accent-soft: #2b2846; --on-accent: #16141f;
-      --study: #338ced; --fun: #e76624; --good: #3cc95a; --good-mark: #0aac23; --critical: #eb6263;
-      --c1:#338ced; --c2:#e76624; --c3:#00a888; --c4:#d28e05; --c5:#e24d8b; --c6:#0aac23; --c7:#9887ef; --c8:#eb6263;
-      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .2);
-      --shadow-hover: 0 2px 4px rgba(0, 0, 0, .35), 0 12px 32px rgba(0, 0, 0, .3);
-    }
-  }
 
   /* ===== 基础 ===== */
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font);
-         -webkit-font-smoothing: antialiased; }
-  body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 340px; z-index: -1; pointer-events: none;
-                 background: radial-gradient(60% 100% at 15% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
-                             radial-gradient(50% 90% at 90% 0%, color-mix(in srgb, var(--study) 9%, transparent), transparent 70%); }
-  main { max-width: 1120px; margin: 0 auto; padding: 0 28px 72px; }
-  h1 { font-size: 19px; margin: 0; letter-spacing: .2px; font-weight: 700; }
-  h2 { font-size: 15px; margin: 0; font-weight: 650; }
-  button { font: inherit; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 24px 64px; }
+  h1, h2 { margin: 0; font-weight: 800; letter-spacing: .4px; }
+  h1 { font-size: 22px; } h2 { font-size: 20px; }
+  h1 em, h2 em { font-style: normal; color: var(--c, var(--study)); }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .empty { color: var(--muted); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: #2a2a30; border-radius: 5px; }
 
-  /* ===== 顶栏 ===== */
-  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
-           gap: 16px; flex-wrap: wrap; padding: 16px 28px; margin: 0 -28px 8px;
-           border-bottom: 1px solid transparent; transition: background .25s, border-color .25s, backdrop-filter .25s; }
-  header.scrolled { background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: saturate(1.4) blur(14px);
-                    border-bottom-color: var(--line); }
-  .brand { display: flex; align-items: center; gap: 12px; }
-  .logo { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; color: #fff;
-          background: linear-gradient(135deg, var(--accent), var(--accent-2));
-          box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent); }
-  .logo svg { width: 20px; height: 20px; }
-  .brand .sub { color: var(--muted); font-size: 12.5px; margin-top: 1px; }
-  .nav { display: flex; align-items: center; gap: 8px; position: relative; }
-  .btn { font-size: 14px; white-space: nowrap; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line);
-         background: var(--card); color: var(--text); cursor: pointer; box-shadow: var(--shadow);
-         transition: background .15s, border-color .15s, transform .15s var(--ease), box-shadow .2s; }
-  .btn:hover:not(:disabled) { background: var(--hover); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
-  .btn:active:not(:disabled) { transform: scale(.97); }
-  .btn:disabled { opacity: .35; cursor: default; box-shadow: none; }
-  .btn.arr { width: 36px; height: 36px; padding: 0; font-size: 18px; line-height: 1; display: grid; place-items: center; }
-  #pick { font-weight: 600; min-width: 170px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-  #pick svg { width: 16px; height: 16px; color: var(--accent); }
-  #lang { font-weight: 600; color: var(--accent); }
+  /* 一块黑色大卡片 */
+  .board { background: var(--board); border-radius: var(--radius); padding: 22px 26px; margin-bottom: 16px; min-width: 0; }
+  .board-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .note { color: var(--muted); font-size: 12.5px; line-height: 1.6; margin: 12px 0 0; }
+
+  /* 胶囊按钮 */
+  .pill { border: 0; border-radius: 999px; padding: 7px 15px; font-size: 13.5px; font-weight: 700; background: var(--hover);
+          cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+          transition: background .15s, transform .15s var(--ease); }
+  .pill:hover:not(:disabled) { background: #2a2a31; }
+  .pill:active:not(:disabled) { transform: scale(.96); }
+  .pill:disabled { opacity: .3; cursor: default; }
+  .pill.on { background: #fff; color: #000; }
+  .pill svg { width: 15px; height: 15px; }
+  .pills { display: flex; gap: 8px; align-items: center; }
+
+  /* ===== 第一块：顶栏 + 今天概览 ===== */
+  .top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .datenav { display: flex; align-items: center; gap: 4px; position: relative; }
+  .datenav .arr { width: 34px; height: 34px; padding: 0; justify-content: center; font-size: 18px; background: none; }
+  .datenav .arr:hover:not(:disabled) { background: var(--hover); }
+  #pick { font-size: 15px; background: none; padding: 7px 12px; }
+  #pick:hover { background: var(--hover); }
+  #pick svg { color: var(--study); }
+  .top .pills { justify-self: end; }
+
+  .overview { display: grid; grid-template-columns: 250px 1fr 1fr; grid-template-rows: auto auto; gap: 12px; }
+  .hero { grid-row: span 2; padding: 6px 14px 4px 2px; min-width: 0;
+          display: flex; flex-direction: column; justify-content: space-between; }
+  .hero .big { font: 800 60px/1 var(--font-num); letter-spacing: -1.5px; margin-top: 8px; white-space: nowrap; }
+  .hero .big small { font-size: 23px; color: var(--soft); margin: 0 6px 0 2px; letter-spacing: 0; }
+  .catbar { display: flex; gap: 3px; height: 10px; margin-top: 14px; }
+  .catbar div { border-radius: 3px; min-width: 3px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 12.5px; color: var(--soft); }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 1px; }
+  .facts { display: grid; gap: 7px; margin-top: 16px; font-size: 13px; }
+  .facts div { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); }
+  .facts b { color: var(--text); font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .tile { border-radius: var(--radius-tile); padding: 14px 16px; min-height: 132px; min-width: 0; position: relative; }
+  .tile .h { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; }
+  .tile .v { font: 800 34px/1.15 var(--font-num); letter-spacing: -.8px; margin-top: 2px; white-space: nowrap; }
+  .tile .v small { font-size: 14px; font-weight: 700; margin-left: 3px; letter-spacing: 0; opacity: .6; }
+  .solid { background: var(--c); color: var(--ink); }
+  .solid .h { color: rgba(0, 0, 0, .7); }
+  .solid .foot { font-size: 12px; font-weight: 700; color: rgba(0, 0, 0, .62); margin-top: 4px; }
+  .dark { background: var(--tile); }
+  .dark .h span:last-child { color: var(--muted); font-weight: 600; }
+  .gauge-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+  .gauge { width: 96px; height: 54px; flex: none; }
+  .gauge text { font: 800 15px var(--font-num); fill: var(--ink); }
+  .share { height: 8px; border-radius: 4px; background: rgba(0, 0, 0, .16); margin-top: 16px; overflow: hidden; }
+  .share div { height: 100%; background: var(--ink); border-radius: 4px; }
+  .limit { position: relative; height: 14px; border-radius: 7px; background: rgba(0, 0, 0, .16); margin-top: 22px; }
+  .limit .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); border-radius: 7px; }
+  .limit .over { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 0 7px 7px 0;
+                 background: repeating-linear-gradient(-45deg, var(--ink) 0 3px, transparent 3px 7px); }
+  .limit .mark { position: absolute; top: -18px; bottom: -4px; width: 2px; background: #fff; border-radius: 1px; }
+  .limit .mark span { position: absolute; top: -3px; font-size: 11px; font-weight: 800; color: var(--ink); white-space: nowrap; }
+  .band { position: relative; height: 18px; border-radius: 5px; background: var(--idle); overflow: hidden; margin-top: 10px; }
+  .band div { position: absolute; top: 0; bottom: 0; }
+  .band-ax { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .rank { display: grid; gap: 8px; margin-top: 12px; }
+  .rank > div { display: grid; grid-template-columns: minmax(0, 92px) 1fr 50px; gap: 8px; align-items: center; font-size: 12.5px; }
+  .rank .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e6e6ea; }
+  .rank .b { height: 8px; border-radius: 4px; background: #2a2a2f; overflow: hidden; }
+  .rank .b i { display: block; height: 100%; border-radius: 4px; }
+  .rank .t { text-align: right; color: var(--muted); }
+  .items { margin-top: 14px; display: grid; gap: 6px; max-width: 520px; }
+  .items .goal-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; gap: 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
+  .items .goal-row .track { height: 6px; border-radius: 3px; background: #2a2a2f; overflow: hidden; }
+  .items .goal-row .track div { height: 100%; border-radius: 3px; }
+  .items .goal-row b { color: var(--text); font-family: var(--font-num); }
+  .items .goal-row b.over { color: var(--fun); }
 
   /* 日历弹出框 */
-  .cal { position: absolute; right: 0; top: calc(100% + 10px); width: 300px; padding: 16px; z-index: 10;
-         background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-         box-shadow: 0 16px 48px rgba(20, 20, 40, .18); animation: pop .18s var(--ease); transform-origin: top right; }
+  .cal { position: absolute; left: 50%; top: calc(100% + 10px); width: 300px; margin-left: -150px; padding: 16px; z-index: 10;
+         background: #17171b; border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 20px 50px rgba(0, 0, 0, .6);
+         animation: pop .18s var(--ease); }
   .cal[hidden] { display: none; }
-  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-weight: 650; }
-  .cal-head .btn { padding: 3px 11px; box-shadow: none; }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-weight: 700; }
+  .cal-head .pill { padding: 3px 11px; }
   .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
-  .cal-grid .wd { font-size: 11.5px; color: var(--faint); padding: 2px 0; }
-  .cal-grid button { font-size: 13px; height: 34px; border-radius: 9px; border: 2px solid transparent; background: none;
-                     color: var(--faint); font-variant-numeric: tabular-nums; transition: transform .12s var(--ease); }
+  .cal-grid .wd { font-size: 11.5px; color: var(--muted); padding: 2px 0; }
+  .cal-grid button { font-size: 13px; height: 34px; border-radius: 10px; border: 2px solid transparent; background: none;
+                     color: #4a4a52; font-variant-numeric: tabular-nums; transition: transform .12s var(--ease); }
   .cal-grid button.has { color: var(--text); cursor: pointer; }
   .cal-grid button.has:hover { transform: scale(1.08); }
-  .cal-grid button.dark { color: #fff; }
-  .cal-grid button.sel { border-color: var(--text); font-weight: 700; }
+  .cal-grid button.sel { border-color: #fff; font-weight: 800; }
   .cal-grid button.today { text-decoration: underline; text-underline-offset: 3px; }
-  .cal-grid button:disabled { opacity: .45; }
   .cal-note { margin-top: 12px; font-size: 12px; color: var(--muted); }
 
-  /* ===== 概览：左边一张大卡片 + 右边三张小卡片 ===== */
-  .stats { display: grid; grid-template-columns: 1.35fr 1fr 1fr; grid-template-rows: auto auto; gap: 14px; margin-top: 6px; }
-  .stat { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-          padding: 16px 20px; box-shadow: var(--shadow); min-width: 0; transition: box-shadow .25s, transform .25s var(--ease); }
-  .stat:hover { box-shadow: var(--shadow-hover); transform: translateY(-1px); }
-  .stat .v { font: 700 24px/1.25 var(--font-num); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-             font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
-  .stat .k { color: var(--muted); font-size: 13px; margin-top: 2px; }
-  .stat:first-child { grid-row: span 2; display: flex; flex-direction: column; justify-content: flex-end; padding: 22px 26px;
-                      color: #fff; border: 0; overflow: hidden; min-height: 176px;
-                      background: linear-gradient(135deg, var(--hero-1) 0%, var(--hero-2) 100%);
-                      box-shadow: 0 10px 30px color-mix(in srgb, var(--hero-1) 30%, transparent); }
-  .stat:first-child::before { content: ""; position: absolute; width: 260px; height: 260px; right: -70px; top: -110px;
-                              border-radius: 50%; background: rgba(255, 255, 255, .12); }
-  .stat:first-child::after { content: ""; position: absolute; width: 150px; height: 150px; right: 60px; top: -60px;
-                             border-radius: 50%; background: rgba(255, 255, 255, .08); }
-  .stat:first-child .v { font-size: 44px; letter-spacing: -1px; position: relative; order: 2; }
-  .stat:first-child .k { color: rgba(255, 255, 255, .85); font-size: 14px; position: relative; order: 1; }
-  .stat:last-child { grid-column: span 2; }
-
-  /* ===== 卡片和布局 ===== */
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .grid > .card { margin-top: 16px; }
-  .grid.top { align-items: start; }
-  .titles ul { max-height: 560px; overflow-y: auto; scrollbar-width: thin; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px;
-          margin-top: 16px; box-shadow: var(--shadow); min-width: 0; transition: box-shadow .25s; }
-  .card:hover { box-shadow: var(--shadow-hover); }
-  .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
-  .card-head .ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex: none;
-                    background: var(--accent-soft); color: var(--accent); }
-  .card-head .ico svg { width: 16px; height: 16px; }
-  .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
-  .head .card-head { margin: 0; }
-  .note { color: var(--muted); font-size: 12.5px; line-height: 1.6; margin: 14px 0 0; }
-  .empty { color: var(--muted); }
-
-  /* 进场动画：卡片依次淡入上浮，条形从左边长出来 */
-  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-  @keyframes pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
-  .stats > *, main > .card, .grid > .card, .section-sep { animation: rise .5s var(--ease) both; }
-  .stats > :nth-child(2) { animation-delay: .04s; } .stats > :nth-child(3) { animation-delay: .08s; }
-  .stats > :nth-child(4) { animation-delay: .12s; }
-  main > :nth-child(4) { animation-delay: .1s; } main > :nth-child(5) { animation-delay: .14s; }
-  main > :nth-child(6) { animation-delay: .18s; } main > :nth-child(7) { animation-delay: .22s; }
-  .bar, .track > div, .stack, .catbar > div { transform-origin: left; animation: grow .7s var(--ease) both; }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-
-  /* ===== 分类和目标 ===== */
-  .catbar { display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; background: var(--idle); }
-  .catbar div { height: 100%; }
-  .goal-row { display: grid; grid-template-columns: minmax(0, 190px) 1fr auto; align-items: center; gap: 14px;
-              margin: 0; padding: 11px 0; border-top: 1px solid var(--line); }
-  #goals .goal-row:first-child { margin-top: 14px; }
-  .goal-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
-  .goal-row .num { white-space: nowrap; font-weight: 600; color: var(--muted); }
-  .track { height: 8px; border-radius: 4px; background: var(--idle); overflow: hidden; }
-  .track div { height: 100%; border-radius: 4px; }
-  .goal-row .num.ok { color: var(--good); }
-  .goal-row .num.over { color: var(--critical); }
-  .goal-row .num.over::before { content: "▲ "; font-size: 10px; vertical-align: 1px; }
-
-  /* ===== 专注度 ===== */
-  .focus-nums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
-  .focus-nums > div { background: var(--card-2); border-radius: var(--radius-sm); padding: 12px 14px; }
-  .focus-nums .v { font: 700 21px/1.3 var(--font-num); font-variant-numeric: tabular-nums; }
-  .focus-nums .k { color: var(--muted); font-size: 12px; line-height: 1.4; margin-top: 2px; }
-  @media (max-width: 860px) { .focus-nums { grid-template-columns: repeat(2, 1fr); } }
-
   /* ===== 时间轴 ===== */
-  .timeline { position: relative; height: 38px; border-radius: 9px; background: var(--card-2); overflow: hidden; }
-  .timeline div { position: absolute; top: 4px; bottom: 4px; border-radius: 2px; transition: filter .15s; }
-  .timeline div:hover { filter: brightness(1.12) saturate(1.1); }
-  .ticks { position: relative; height: 20px; margin-top: 4px; font-size: 11px; color: var(--faint);
-           font-variant-numeric: tabular-nums; }
+  .tl-row { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; }
+  .tl-row + .tl-row { margin-top: 8px; }
+  .tl-row > span { font-size: 12.5px; color: var(--muted); font-weight: 700; }
+  .timeline { position: relative; height: 34px; border-radius: 10px; background: var(--tile-2); overflow: hidden; }
+  .timeline.thin { height: 16px; border-radius: 6px; }
+  .timeline div { position: absolute; top: 0; bottom: 0; transition: filter .15s; }
+  .timeline div:hover { filter: brightness(1.25); }
+  .ticks { position: relative; height: 18px; margin: 6px 0 0 54px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .ticks span { position: absolute; transform: translateX(-50%); }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 13px; color: var(--muted); }
-  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 
-  /* ===== 环形图 ===== */
-  .pie-wrap { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: center; }
-  .pie-wrap svg { width: 200px; height: 200px; display: block; }
-  .pie-wrap path { cursor: default; transition: opacity .2s, transform .2s var(--ease); transform-origin: 110px 110px; }
-  .pie-wrap svg:hover path:not(:hover) { opacity: .45; }
-  .pie-wrap path:hover { transform: scale(1.03); }
-  .pie-c1 { font: 700 21px var(--font-num); fill: var(--text); }
+  /* ===== 两列：时间去向 + 具体在看 ===== */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .pie-wrap { display: flex; align-items: center; gap: 22px; }
+  .pie-wrap svg { width: 170px; height: 170px; display: block; flex: none; }
+  .pie-wrap path { transition: opacity .2s; }
+  .pie-wrap svg:hover path:not(:hover) { opacity: .4; }
+  .pie-c1 { font: 800 21px var(--font-num); fill: var(--text); }
   .pie-c2 { font-size: 12px; fill: var(--muted); }
-  .pie-list { list-style: none; margin: 0; padding: 0; width: 100%; min-width: 0; }
-  .pie-list li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 40px; gap: 10px; align-items: center;
-                 padding: 7px 6px; border-radius: 8px; font-size: 13.5px; transition: background .15s; }
-  .pie-list li:hover { background: var(--hover); }
+  .pie-list { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .pie-list li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 38px; gap: 10px; align-items: center;
+                 padding: 6px 10px; border-radius: 10px; font-size: 13.5px; }
+  .pie-list li:nth-child(odd) { background: #141417; }
   .pie-list i { width: 10px; height: 10px; border-radius: 3px; }
   .pie-list .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pie-list .pct { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .pie-list .m { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .pie-list .pct { text-align: right; font-weight: 800; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
-  /* ===== 横条列表 ===== */
-  .row { display: grid; grid-template-columns: minmax(0, 170px) 1fr 76px; align-items: center; gap: 12px; margin: 6px 0; }
-  .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
-  .bar { height: 10px; border-radius: 0 4px 4px 0; }
-  .stack { display: flex; gap: 2px; height: 10px; border-radius: 0 4px 4px 0; overflow: hidden; transition: opacity .2s; }
-  .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13.5px; }
-  .row.pick { cursor: pointer; border-radius: 9px; padding: 4px 8px; margin: 2px -8px; transition: background .15s; }
-  .row.pick:hover { background: var(--hover); }
-  .row.pick.on { background: var(--accent-soft); }
-  .row.pick.on .name { font-weight: 700; }
-  .row.none .name, .row.none .num { color: var(--faint); }
-
-  /* ===== 标题列表 ===== */
-  .titles ul { list-style: none; margin: 0; padding: 0; }
-  .titles li { display: flex; gap: 12px; padding: 8px 8px; border-radius: 9px; transition: background .15s; }
-  .titles li + li { border-top: 1px solid var(--line); }
+  .seg-sw { display: inline-flex; background: var(--hover); border-radius: 999px; padding: 3px; }
+  .seg-sw button { border: 0; padding: 5px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--muted);
+                   background: none; cursor: pointer; transition: background .2s, color .2s; }
+  .seg-sw button.on { background: #fff; color: #000; }
+  .titles ul { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
+  .titles li { display: flex; gap: 12px; align-items: center; padding: 9px 12px; border-radius: 12px; }
+  .titles li:nth-child(odd) { background: #141417; }
   .titles li:hover { background: var(--hover); }
-  .titles .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .titles .a { color: var(--faint); font-size: 12px; }
+  .titles .t { flex: 1; min-width: 0; }
+  .titles .t > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .titles .a { color: var(--muted); font-size: 12px; }
+  .titles .tm { font-weight: 800; font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .titles li.grp { cursor: pointer; }
-  .titles .arrow { display: inline-block; width: 16px; color: var(--faint); transition: transform .2s; }
-  .titles li.sub { padding-left: 34px; font-size: 13px; }
-  .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--idle); }
-  .seg button { font-size: 13px; padding: 4px 14px; border: 0; border-radius: 8px; background: transparent; color: var(--muted);
-                cursor: pointer; transition: background .2s, color .2s, box-shadow .2s; }
-  .seg button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+  .titles .arrow { display: inline-block; width: 16px; color: var(--muted); }
+  .titles li.sub { padding-left: 38px; font-size: 13px; background: none; }
+  .titles li.sub .tm { font-weight: 600; color: var(--soft); }
 
-  /* ===== 一周对比 / 每周趋势 ===== */
-  .section-sep { margin-top: 44px; }
-  .week-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .week-nav .btns { display: flex; gap: 6px; }
-  .section-title { font-size: 21px; margin: 0; font-weight: 700; letter-spacing: -.2px; }
+  /* ===== 一周对比：像七日天气 ===== */
+  .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .day { text-align: center; padding: 12px 4px; border-radius: 18px; border: 0; background: none; transition: background .15s; }
+  .day.has { cursor: pointer; }
+  .day.has:hover { background: #17171b; }
+  .day.sel { background: var(--hover); }
+  .day .d { font-weight: 800; font-size: 15px; }
+  .day .dt { color: var(--muted); font-size: 12px; }
+  .day .col { height: 140px; display: flex; flex-direction: column-reverse; align-items: center; gap: 3px; margin: 12px 0 10px; }
+  .day .col i { width: 24px; border-radius: 6px; display: block; min-height: 3px; }
+  .day .tot { font: 800 15px var(--font-num); font-variant-numeric: tabular-nums; }
+  .day .goal { font-size: 11.5px; margin-top: 2px; min-height: 17px; }
+  .day.none { opacity: .35; }
+  .sub-h { font-size: 14px; font-weight: 700; color: var(--soft); margin: 22px 0 8px; }
+
+  /* 表格：格子颜色越深用得越多 */
   .table-wrap { overflow-x: auto; }
   .grid-table { border-collapse: separate; border-spacing: 4px; width: 100%; font-variant-numeric: tabular-nums; }
-  .grid-table th { font-weight: 600; font-size: 12.5px; color: var(--muted); padding: 4px 6px; white-space: nowrap; }
-  .grid-table th.sel { color: var(--accent); }
-  .grid-table td.name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-                        padding-right: 10px; font-size: 14px; }
-  .grid-table td.cell { text-align: center; border-radius: 8px; padding: 8px 6px; min-width: 62px; font-size: 13.5px;
-                        transition: transform .12s var(--ease); }
-  .grid-table td.cell:hover { transform: scale(1.06); box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--accent); }
-  .grid-table tr.sum td { font-weight: 700; border-top: 1px solid var(--line); }
-  .grid-table tr.head-row td { font-weight: 650; }
+  .grid-table th { font-weight: 700; font-size: 12.5px; color: var(--muted); padding: 4px 6px; white-space: nowrap; }
+  .grid-table th.sel { color: #fff; }
+  .grid-table td.name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 10px; font-size: 13.5px; }
+  .grid-table td.cell { text-align: center; border-radius: 9px; padding: 7px 6px; min-width: 60px; font-size: 13px; background: #16161a; }
+  .grid-table tr.sum td { font-weight: 800; }
+  .grid-table tr.head-row td { font-weight: 700; }
 
-  /* ===== 悬停提示 ===== */
-  #tip { position: fixed; pointer-events: none; background: color-mix(in srgb, var(--text) 94%, transparent); color: var(--bg);
-         font-size: 12.5px; line-height: 1.5; padding: 7px 11px; border-radius: 9px; max-width: 320px; display: none; z-index: 20;
-         white-space: pre-line; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); backdrop-filter: blur(8px); }
+  /* ===== 每周趋势 ===== */
+  .trend-svg { width: 100%; height: 220px; display: block; overflow: visible; }
+  .trend-svg text { font: 12px var(--font); fill: var(--muted); }
+  .trend-svg .lab { font: 800 13px var(--font-num); fill: var(--text); }
+  .trend-svg circle { cursor: default; }
 
-  /* ===== 窄屏 ===== */
-  @media (max-width: 860px) {
-    main { padding: 0 16px 56px; }
-    header { padding: 14px 16px; margin: 0 -16px 8px; }
-    .grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .stat:first-child { grid-column: span 2; grid-row: auto; min-height: 140px; }
-    .stat:first-child .v { font-size: 38px; }
-    .pie-wrap { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-    .goal-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; }
-    .goal-row .track { grid-column: 1 / -1; grid-row: 2; }
-    .row { grid-template-columns: minmax(0, 110px) 1fr 64px; }
-    .card { padding: 18px 16px; }
+  /* 悬停提示 */
+  #tip { position: fixed; pointer-events: none; background: #fff; color: #000; font-size: 12.5px; line-height: 1.5;
+         padding: 7px 11px; border-radius: 10px; max-width: 320px; display: none; z-index: 20; white-space: pre-line;
+         box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+
+  /* 进场动画 */
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+  .board { animation: rise .5s var(--ease) both; }
+  main > :nth-child(2) { animation-delay: .05s; } main > :nth-child(3) { animation-delay: .1s; }
+  main > :nth-child(4) { animation-delay: .15s; } main > :nth-child(5) { animation-delay: .2s; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  /* 窄屏 */
+  @media (max-width: 900px) {
+    main { padding: 16px 12px 48px; }
+    .board { padding: 18px 16px; border-radius: 24px; }
+    .top { grid-template-columns: 1fr auto; }
+    .top .datenav { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
+    .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hero { grid-column: span 2; grid-row: auto; }
+    .two { grid-template-columns: minmax(0, 1fr); }
+    .pie-wrap { flex-direction: column; align-items: stretch; }
+    .pie-wrap svg { align-self: center; }
+    .day .col i { width: 14px; }
   }
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <div class="brand">
-      <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></div>
-      <div><h1 data-i18n="title">电脑使用报告</h1><div class="sub" data-i18n="brandSub">时间都去哪了，一目了然</div></div>
-    </div>
-    <div class="nav">
-      <button class="btn" id="lang" title="Switch language (L)">EN</button>
-      <button class="btn arr" id="prev" data-i18n-title="prevTip" title="前一天（←）">‹</button>
-      <button class="btn" id="pick" data-i18n-title="pickTip" title="选日期"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="pickLabel"></span></button>
-      <button class="btn arr" id="next" data-i18n-title="nextTip" title="后一天（→）">›</button>
-      <div class="cal" id="cal" hidden>
-        <div class="cal-head"><button class="btn" id="calPrev">‹</button><span id="calTitle"></span><button class="btn" id="calNext">›</button></div>
-        <div class="cal-grid" id="calGrid"></div>
-        <div class="cal-note" data-i18n="calNote">颜色越深那天用得越久；灰色是没有记录</div>
+  <!-- 1. 顶栏 + 今天概览 -->
+  <section class="board">
+    <div class="top">
+      <h1 data-i18n-html="title"></h1>
+      <div class="datenav">
+        <button class="pill arr" id="prev" data-i18n-title="prevTip">‹</button>
+        <button class="pill" id="pick" data-i18n-title="pickTip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="pickLabel"></span></button>
+        <button class="pill arr" id="next" data-i18n-title="nextTip">›</button>
+        <div class="cal" id="cal" hidden>
+          <div class="cal-head"><button class="pill" id="calPrev">‹</button><span id="calTitle"></span><button class="pill" id="calNext">›</button></div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="cal-note" data-i18n="calNote"></div>
+        </div>
       </div>
+      <div class="pills"><button class="pill" id="lang">EN</button></div>
     </div>
-  </header>
+    <div class="overview">
+      <div class="hero">
+        <div>
+          <div class="muted" data-i18n="active"></div>
+          <div class="big" id="bigTotal"></div>
+          <div class="catbar" id="catBar"></div>
+          <div class="legend" id="catLegend"></div>
+        </div>
+        <div class="facts" id="facts"></div>
+      </div>
+      <div class="tile solid" style="--c:var(--study)" id="tStudy"></div>
+      <div class="tile solid" style="--c:var(--fun)" id="tFun"></div>
+      <div class="tile dark" id="tFocus"></div>
+      <div class="tile dark" id="tTop"></div>
+    </div>
+    <div class="items" id="items"></div>
+    <p class="note" id="hint" hidden></p>
+  </section>
 
-  <div class="stats" id="stats"></div>
+  <!-- 2. 时间轴 -->
+  <section class="board">
+    <div class="board-head"><h2 style="--c:var(--gold)" data-i18n-html="tlH"></h2></div>
+    <div class="tl-row"><span data-i18n="useRow"></span><div class="timeline" id="timeline"></div></div>
+    <div class="tl-row"><span data-i18n="focusRow"></span><div class="timeline thin" id="focusLine"></div></div>
+    <div class="ticks" id="ticks"></div>
+    <div class="legend" id="legend" style="margin: 10px 0 0 54px"></div>
+    <p class="note" data-i18n="focusNote"></p>
+  </section>
 
-  <div class="grid">
-    <section class="card">
-      <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></span><h2 data-i18n="goalsH">分类和目标</h2></div>
-      <div class="catbar" id="catBar"></div>
-      <div class="legend" id="catLegend"></div>
-      <div id="goals"></div>
-    </section>
-
-    <section class="card">
-      <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg></span><h2 data-i18n="pieH">时间都花在哪了</h2></div>
+  <!-- 3. 时间去向 + 具体在看 -->
+  <div class="two">
+    <section class="board">
+      <div class="board-head"><h2 style="--c:var(--focus)" data-i18n-html="pieH"></h2><span class="muted" data-i18n="pieSub"></span></div>
       <div class="pie-wrap"><div id="pie"></div><ul class="pie-list" id="pieList"></ul></div>
     </section>
-  </div>
-
-  <section class="card">
-    <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/></svg></span><h2 data-i18n="focus">专注度</h2></div>
-    <div class="focus-nums" id="focusNums"></div>
-    <div class="timeline" id="focusLine"></div>
-    <div class="ticks" id="focusTicks"></div>
-    <p class="note" data-i18n="focusNote">专注度 = 连续停在同一项上 15 分钟以上的时间，占实际在用时间的百分比。</p>
-  </section>
-
-  <section class="card">
-    <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h3M9 12h6M18 12h3"/><path d="M6 8v8M15 8v8"/></svg></span><h2 data-i18n="tlH">一天的时间轴</h2></div>
-    <div class="timeline" id="timeline"></div>
-    <div class="ticks" id="ticks"></div>
-    <div class="legend" id="legend"></div>
-  </section>
-
-  <div class="grid top">
-    <section class="card">
-      <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></span><h2 data-i18n="appsH">各程序用时</h2></div>
-      <div id="apps"></div>
-    </section>
-
-    <section class="card titles">
-      <div class="head">
-        <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span><h2 id="titlesHead">具体在看什么</h2></div>
-        <div class="seg"><button id="mMerge" class="on" data-i18n="merge">合并</button><button id="mDetail" data-i18n="detail">明细</button></div>
-      </div>
+    <section class="board titles">
+      <div class="board-head"><h2 style="--c:var(--fun)" data-i18n-html="titlesH"></h2>
+        <span class="seg-sw"><button id="mMerge" class="on" data-i18n="merge"></button><button id="mDetail" data-i18n="detail"></button></span></div>
       <ul id="titles"></ul>
     </section>
   </div>
 
-  <div class="section-sep"><div class="week-nav">
-    <h2 class="section-title" id="cmpTitle">一周对比</h2>
-    <div class="btns"><button class="btn" id="wPrev" data-i18n="wPrev">‹ 上一周</button><button class="btn" id="wThis" data-i18n="wThis">本周</button><button class="btn" id="wNext" data-i18n="wNext">下一周 ›</button></div>
-  </div></div>
-  <section class="card">
-    <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M4 12h16M4 18h7"/></svg></span><h2 data-i18n="barsH">每天实际在用多久（点一下切换到那天）</h2></div>
-    <div id="dayBars"></div>
+  <!-- 4. 一周对比 -->
+  <section class="board">
+    <div class="board-head"><h2 id="cmpTitle"></h2>
+      <div class="pills"><button class="pill" id="wPrev" data-i18n="wPrev"></button><button class="pill" id="wThis" data-i18n="wThis"></button><button class="pill" id="wNext" data-i18n="wNext"></button></div></div>
+    <div class="week" id="week"></div>
     <div class="legend" id="dayLegend"></div>
-  </section>
-  <section class="card">
-    <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M9 9.5v10"/></svg></span><h2 data-i18n="tableH">用得最多的几项，每天各用多少分钟（颜色越深用得越多）</h2></div>
+    <div class="sub-h" data-i18n="tableH"></div>
     <div id="table" class="table-wrap"></div>
   </section>
 
-  <div class="section-sep"><div class="week-nav"><h2 class="section-title" data-i18n="trendSec">每周趋势</h2></div></div>
-  <section class="card">
-    <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17l5.5-5.5 4 4 7.5-7.5"/><path d="M15 8h5.5v5.5"/></svg></span><h2 data-i18n="trendH">每周平均每天多少分钟</h2></div>
+  <!-- 5. 每周趋势 -->
+  <section class="board">
+    <div class="board-head"><h2 style="--c:var(--focus)" data-i18n-html="trendSec"></h2><div class="legend" id="trendLegend" style="margin:0"></div></div>
+    <div id="trendChart"></div>
+    <div class="sub-h" data-i18n="trendH"></div>
     <div id="trend" class="table-wrap"></div>
-    <p class="note" data-i18n="trendNote">最右边一周如果还没过完，平均数会跟着变。</p>
+    <p class="note" data-i18n="trendNote"></p>
   </section>
 </main>
 <div id="tip"></div>
@@ -345,71 +316,77 @@ const NAMES = /*__NAMES__*/{};
 // 托盘图标 → 设置 里的分类、目标、提醒（settings.json）
 const SET = Object.assign({ categories: {}, goals: {}, limits: [] }, /*__SETTINGS__*/{});
 const catOf = g => ({ study: "study", fun: "fun" })[SET.categories[g]] || "other";
-const CAT_COLOR = { study: "var(--study)", fun: "var(--fun)", other: "var(--other)" };
+const CAT_COLOR = { study: "var(--study)", fun: "var(--fun)", other: "var(--other)", idle: "var(--idle)" };
 // ===== 中文 / English：右上角按钮或按 L 键切换，记住上次的选择 =====
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const I18N = {
   zh: {
-    title: "电脑使用报告", brandSub: "时间都去哪了，一目了然", langBtn: "EN", langTip: "Switch to English (L)",
+    title: "使用<em>报告</em>", titleText: "电脑使用报告", langBtn: "EN", langTip: "Switch to English (L)",
     prevTip: "前一天（←）", pickTip: "选日期", nextTip: "后一天（→）",
     calNote: "颜色越深那天用得越久；灰色是没有记录",
-    focus: "专注度",
-    focusNote: "专注度 = 连续停在同一项上 15 分钟以上的时间，占实际在用时间的百分比。中间切走不到 30 秒又回来，不算打断。上面的条里，深色是连续 15 分钟以上的时段。注意：连续玩游戏、看视频也算\u201c专注\u201d，它只说明注意力碎不碎，不说明在干什么。",
-    pieH: "时间都花在哪了", tlH: "一天的时间轴", appsH: "各程序用时", merge: "合并", detail: "明细",
+    focus: "专注度", useRow: "使用", focusRow: "专注",
+    focusNote: "专注 = 连续停在同一项上 15 分钟以上（亮紫色的段）；中间切走不到 30 秒又回来，不算打断。连续玩游戏、看视频也算“专注”，它只说明注意力碎不碎，不说明在干什么。",
+    tlH: "一天<em>时间轴</em>", pieH: "时间<em>去向</em>", pieSub: "按网站 / 程序", titlesH: "具体<em>在看</em>",
+    merge: "合并", detail: "明细",
     wPrev: "‹ 上一周", wThis: "本周", wNext: "下一周 ›",
-    barsH: "每天实际在用多久（点一下切换到那天）",
     tableH: "用得最多的几项，每天各用多少分钟（颜色越深用得越多）",
-    trendSec: "每周趋势", trendH: "每周平均每天多少分钟（只算有记录的天；颜色按每一行自己比较）",
+    trendSec: "每周<em>趋势</em>", trendH: "每周平均每天（只算有记录的天；颜色按每一行自己比较）",
     trendNote: "最右边一周如果还没过完，平均数会跟着变。",
-    goalsH: "分类和目标", study: "学习", fun: "娱乐", other: "其他", studyFocus: "学习时的专注度",
-    goalStudy: m => `学习至少 ${m}`, goalFun: m => `娱乐最多 ${m}`, goalItem: (g, m) => `${g} 最多 ${m}`,
+    study: "学习", fun: "娱乐", other: "其他", studyFocus: "学习时的专注度",
+    goal: m => `目标 ${m}`, limit: m => `上限 ${m}`, left: m => `还差 ${m}`, reached: "目标达成 ✓",
+    over: m => `超了 ${m}`, remain: m => `还剩 ${m}`, noGoal: "没设目标", share: p => `占今天 ${p}%`,
+    goalItem: (g, m) => `${g} 最多 ${m}`, topH: "用得最多", top3: "前三名",
     noCats: "还没有给网站 / 程序分类：点右下角托盘图标 → 设置 → 分类。",
-    noGoals: "还没设每天的目标：右下角托盘图标 → 设置 → 目标。",
-    hm: (h, m) => `${h}小时${m}分`, min: m => `${m}分钟`,
+    noGoals: "还没设每天的目标：托盘图标 → 设置 → 目标。",
+    unitMin: "分钟", hm: (h, m) => `${h}小时${m}分`, min: m => `${m}分钟`, hmShort: (h, m) => `${h}h${m}m`, mShort: m => `${m}m`,
     month: (y, m) => `${y}年${m + 1}月`, wdMon: "一二三四五六日".split(""), wdSun: "日一二三四五六".split(""),
     long: (d, w) => `${+d.slice(5, 7)}月${+d.slice(8)}日 周${w}`, todaySuffix: "（今天）", today: "今天",
-    short: (d, w) => `${+d.slice(5, 7)}/${+d.slice(8)} 周${w}`,
+    wd: w => `周${w}`, md: d => `${+d.slice(5, 7)}/${+d.slice(8)}`, short: (d, w) => `${+d.slice(5, 7)}/${+d.slice(8)} 周${w}`,
     activeOn: (d, t) => `${d}  实际在用 ${t}`, noRecOn: d => `${d}  没有记录`,
-    active: "实际在用", top: "用得最多", away: "开着但离开了", firstLast: "第一次 / 最后一次", idle: "离开",
+    active: "实际在用", away: "开着但离开了", firstLast: "第一次 / 最后一次", idle: "离开",
     noDay: "这天没有记录", others: n => `其他（${n} 项）`, noRec: "无记录",
-    longest: "最长一次连续", longestAt: (g, c) => `最长一次连续（${g}，${c} 开始）`, times: n => `${n} 次`,
-    deep: "连续 15 分钟以上", perHour: "平均每小时切换", cont: t => `连续 ${t}`,
-    weekCmp: r => `一周对比 · ${r}`, noRecord: "没有记录", noWeek: "这周没有记录。",
+    longest: m => `最长 ${m}`, longestAt: (g, c) => `最长一次：${g}，${c} 开始`, times: n => `${n} 次`,
+    perHour: "每小时切换", cont: t => `连续 ${t}`,
+    weekCmp: r => `一周<em>对比</em> <span class="muted">${r}</span>`, noRecord: "没有记录", noWeek: "这周没有记录。",
+    funOver: "娱乐超了", studyOk: "✓ 学习达标", funOk: "✓ 没超",
     cellTip: (d, g, t) => `${d}  ${g}：${t}`, total: "合计（全部）",
     switches: "每小时切换", weekOf: s => `${s} 起`, daysRec: n => `有记录 ${n} 天`,
-    titlesTop: "具体在看什么（前 20）", titlesMerge: "按网站 / 程序合并（点一下展开）",
+    studyAvg: "学习 · 日均", funAvg: "娱乐 · 日均",
     nItems: n => `${n} 个页面/窗口`, untitled: "(无标题)", empty: "还没有任何记录。",
   },
   en: {
-    title: "Screen Time Report", brandSub: "See where your time goes", langBtn: "中文", langTip: "切换到中文（L）",
+    title: "Screen <em>Time</em>", titleText: "Screen Time Report", langBtn: "中文", langTip: "切换到中文（L）",
     prevTip: "Previous day (←)", pickTip: "Pick a date", nextTip: "Next day (→)",
     calNote: "Darker = more screen time that day; grey = no records",
-    focus: "Focus",
-    focusNote: "Focus = share of active time spent in stretches of 15+ minutes on the same thing. Switching away for under 30 seconds and coming back doesn't count as a break. In the bar above, dark blocks are the 15+ minute stretches. Note: gaming or watching videos for a long time also counts as \u201cfocus\u201d \u2014 it only shows how scattered your attention is, not what you were doing.",
-    pieH: "Where the time went", tlH: "Timeline", appsH: "Time per app", merge: "Grouped", detail: "Detail",
+    focus: "Focus", useRow: "Use", focusRow: "Focus",
+    focusNote: "Focus = staying on the same thing for 15+ minutes (bright purple). Switching away for under 30 seconds doesn't count as a break. Gaming or watching videos also counts as “focus” — it shows how scattered your attention is, not what you were doing.",
+    tlH: "Day <em>timeline</em>", pieH: "Where it <em>went</em>", pieSub: "By site / app", titlesH: "What <em>exactly</em>",
+    merge: "Grouped", detail: "Detail",
     wPrev: "‹ Prev week", wThis: "This week", wNext: "Next week ›",
-    barsH: "Active time per day (click to open that day)",
     tableH: "Top items, minutes per day (darker = more)",
-    trendSec: "Weekly trends", trendH: "Average minutes per day, by week (days with records only; colours compare within each row)",
+    trendSec: "Weekly <em>trends</em>", trendH: "Average per day, by week (days with records only; colours compare within each row)",
     trendNote: "If the last week isn't over yet, its averages will still change.",
-    goalsH: "Categories & goals", study: "Study", fun: "Fun", other: "Other", studyFocus: "Focus while studying",
-    goalStudy: m => `Study at least ${m}`, goalFun: m => `Fun at most ${m}`, goalItem: (g, m) => `${g} at most ${m}`,
+    study: "Study", fun: "Fun", other: "Other", studyFocus: "Focus while studying",
+    goal: m => `Goal ${m}`, limit: m => `Limit ${m}`, left: m => `${m} to go`, reached: "Goal reached ✓",
+    over: m => `${m} over`, remain: m => `${m} left`, noGoal: "No goal set", share: p => `${p}% of today`,
+    goalItem: (g, m) => `${g} at most ${m}`, topH: "Most used", top3: "Top 3",
     noCats: "No categories yet: tray icon (bottom right) → Settings → Categories.",
-    noGoals: "No daily goals yet: tray icon (bottom right) → Settings → Goals.",
-    hm: (h, m) => `${h}h ${m}m`, min: m => `${m} min`,
+    noGoals: "No daily goals yet: tray icon → Settings → Goals.",
+    unitMin: "min", hm: (h, m) => `${h}h ${m}m`, min: m => `${m} min`, hmShort: (h, m) => `${h}h${m}m`, mShort: m => `${m}m`,
     month: (y, m) => `${MONTHS[m]} ${y}`, wdMon: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
     wdSun: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     long: (d, w) => `${w}, ${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8)}`, todaySuffix: " (today)", today: "Today",
-    short: (d, w) => `${w} ${+d.slice(5, 7)}/${+d.slice(8)}`,
+    wd: w => w, md: d => `${+d.slice(5, 7)}/${+d.slice(8)}`, short: (d, w) => `${w} ${+d.slice(5, 7)}/${+d.slice(8)}`,
     activeOn: (d, t) => `${d}  active ${t}`, noRecOn: d => `${d}  no records`,
-    active: "Active", top: "Most used", away: "Away (screen on)", firstLast: "First / last", idle: "Away",
+    active: "Active today", away: "Away (screen on)", firstLast: "First / last", idle: "Away",
     noDay: "No records this day", others: n => `Other (${n} items)`, noRec: "No records",
-    longest: "Longest stretch", longestAt: (g, c) => `Longest stretch (${g}, from ${c})`, times: n => `${n}`,
-    deep: "Stretches of 15+ min", perHour: "Switches per hour", cont: t => `${t} straight`,
-    weekCmp: r => `Week view · ${r}`, noRecord: "No records", noWeek: "No records this week.",
+    longest: m => `Longest ${m}`, longestAt: (g, c) => `Longest: ${g}, from ${c}`, times: n => `${n}`,
+    perHour: "Switches per hour", cont: t => `${t} straight`,
+    weekCmp: r => `Week <em>view</em> <span class="muted">${r}</span>`, noRecord: "No records", noWeek: "No records this week.",
+    funOver: "Fun over", studyOk: "✓ Study goal", funOk: "✓ Within limit",
     cellTip: (d, g, t) => `${d}  ${g}: ${t}`, total: "Total (all)",
-    switches: "Switches per hour", weekOf: s => `Week of ${s}`, daysRec: n => `${n} day(s) with records`,
-    titlesTop: "What exactly (top 20)", titlesMerge: "Grouped by site / app (click to expand)",
+    switches: "Switches per hour", weekOf: s => `Wk of ${s}`, daysRec: n => `${n} day(s) with records`,
+    studyAvg: "Study · daily avg", funAvg: "Fun · daily avg",
     nItems: n => `${n} page(s)/window(s)`, untitled: "(untitled)", empty: "No records yet.",
   },
 };
@@ -419,8 +396,9 @@ const t = (k, ...a) => { const v = I18N[lang][k]; return typeof v === "function"
 const gname = g => lang === "en" ? ({ "(无标题)": "(untitled)", "(未知)": "(unknown)" }[g] || g) : g;
 function applyStatic() {
   document.documentElement.lang = lang === "zh" ? "zh" : "en";
-  document.title = t("title");
+  document.title = t("titleText");
   document.querySelectorAll("[data-i18n]").forEach(e => e.textContent = t(e.dataset.i18n));
+  document.querySelectorAll("[data-i18n-html]").forEach(e => e.innerHTML = t(e.dataset.i18nHtml));
   document.querySelectorAll("[data-i18n-title]").forEach(e => e.title = t(e.dataset.i18nTitle));
   $("lang").textContent = t("langBtn"); $("lang").title = t("langTip");
 }
@@ -438,10 +416,16 @@ const el = (tag, props = {}, kids = []) => {
   kids.forEach(k => e.append(k));
   return e;
 };
+const NS = "http://www.w3.org/2000/svg";
+const svg = (tag, a = {}) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
 const fmt = s => { const m = Math.round(s / 60), h = Math.floor(m / 60);
   return h ? t("hm", h, m % 60) : t("min", m); };
+const fmtS = s => { const m = Math.round(s / 60), h = Math.floor(m / 60);
+  return h ? (m % 60 ? t("hmShort", h, m % 60) : h + "h") : t("mShort", m); };
 const clock = s => `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}`;
 const nice = app => NAMES[app.toLowerCase()] || gname(app).replace(/\.exe$/i, "");
+const tipOn = (node, text) => { node.onmousemove = e => showTip(e, typeof text === "function" ? text() : text);
+  node.onmouseleave = () => tip.style.display = "none"; return node; };
 
 const days = Object.keys(DATA).sort().reverse();
 // 顶部：‹ 日期 › ，点日期弹出小日历；← → 键也能切
@@ -467,16 +451,14 @@ function renderCal() {
     b.className = [has && "has", d === selectedDay && "sel", d === todayStr && "today"].filter(Boolean).join(" ");
     if (has) {
       const k = dayTotal(d) / max;
-      b.style.background = `color-mix(in srgb, var(--c1) ${Math.round(12 + k * 73)}%, transparent)`;
-      if (k > 0.55) b.classList.add("dark");
+      b.style.background = `color-mix(in srgb, var(--seq) ${Math.round(15 + k * 75)}%, #17171b)`;
       b.onclick = () => { selectDay(d); $("cal").hidden = true; };
     }
     cells.push(b);
   }
   $("calGrid").replaceChildren(...cells);
-  const firstData = daysAsc[0], lastData = daysAsc.at(-1);
-  $("calPrev").disabled = ds(first) <= firstData;
-  $("calNext").disabled = ds(new Date(y, m + 1, 0)) >= lastData;
+  $("calPrev").disabled = ds(first) <= daysAsc[0];
+  $("calNext").disabled = ds(new Date(y, m + 1, 0)) >= daysAsc.at(-1);
 }
 function buildNav() {
   const go = k => { const i = daysAsc.indexOf(selectedDay) + k; if (i >= 0 && i < daysAsc.length) selectDay(daysAsc[i]); };
@@ -488,10 +470,10 @@ function buildNav() {
   $("pick").onclick = e => {
     e.stopPropagation();
     const c = $("cal");
-    if (c.hidden) { const t = new Date(selectedDay + "T00:00"); calMonth = [t.getFullYear(), t.getMonth()]; renderCal(); }
+    if (c.hidden) { const x = new Date(selectedDay + "T00:00"); calMonth = [x.getFullYear(), x.getMonth()]; renderCal(); }
     c.hidden = !c.hidden;
   };
-  const moveMonth = k => { const t = new Date(calMonth[0], calMonth[1] + k, 1); calMonth = [t.getFullYear(), t.getMonth()]; renderCal(); };
+  const moveMonth = k => { const x = new Date(calMonth[0], calMonth[1] + k, 1); calMonth = [x.getFullYear(), x.getMonth()]; renderCal(); };
   $("calPrev").onclick = () => moveMonth(-1); $("calNext").onclick = () => moveMonth(1);
   $("cal").onclick = e => e.stopPropagation();
   document.addEventListener("click", () => $("cal").hidden = true);
@@ -506,12 +488,11 @@ function showTip(e, text) { tip.textContent = text; tip.style.display = "block";
 
 function render(day) {
   const segs = DATA[day] || [];
-  const byApp = {}, byTitle = {}, byGroup = {};
+  const byTitle = {}, byGroup = {};
   let total = 0, idle = 0;
   for (const [a, b, app, title, grp = app] of segs) {
     const d = b - a; total += d;
     if (app === "idle") { idle += d; continue; }
-    byApp[app] = (byApp[app] || 0) + d;
     const k = app + "\u0000" + title;
     byTitle[k] = (byTitle[k] || 0) + d;
     const g = byGroup[grp] || (byGroup[grp] = { total: 0, items: {} });
@@ -519,150 +500,182 @@ function render(day) {
   }
   current = { byTitle, byGroup };
   const active = total - idle;
-  const apps = Object.entries(byApp).sort((x, y) => y[1] - x[1]);
-  const color = {};
-  apps.forEach(([a], i) => color[a] = i < COLORS.length ? COLORS[i] : "var(--other)");
-  color.idle = "var(--idle)";
 
-  // 概览
-  const first = segs.length ? clock(segs[0][0]) : "-";
-  const last = segs.length ? clock(segs[segs.length - 1][1]) : "-";
-  $("stats").replaceChildren(
-    ...[[fmt(active), t("active")], [apps[0] ? nice(apps[0][0]) : "-", t("top")],
-        [fmt(idle), t("away")], [`${first} – ${last}`, t("firstLast")]]
-      .map(([v, k]) => el("div", { className: "stat" }, [el("div", { className: "v", textContent: v }), el("div", { className: "k", textContent: k })])));
-
-  // 时间轴：只显示有记录的时间范围
+  // 时间轴：只显示有记录的时间范围，按学习 / 娱乐 / 其他上色
   const start = segs.length ? Math.floor(segs[0][0] / 3600) * 3600 : 0;
   const end = segs.length ? Math.min(Math.ceil(segs[segs.length - 1][1] / 3600) * 3600, 86400) : 86400;
   const span = Math.max(end - start, 3600);
-  $("timeline").replaceChildren(...segs.map(([a, b, app, title]) => {
-    const d = el("div");
-    d.style.left = ((a - start) / span * 100) + "%";
-    d.style.width = Math.max((b - a) / span * 100, 0.08) + "%";
+  const place = (d, a, b) => { d.style.left = ((a - start) / span * 100) + "%"; d.style.width = Math.max((b - a) / span * 100, 0.08) + "%"; return d; };
+  // 按程序上色：用得最多的 8 个程序各一种颜色，其余的算"其他"
+  const byApp = {};
+  for (const [a, b, app] of segs) if (app !== "idle") byApp[app] = (byApp[app] || 0) + b - a;
+  const apps = Object.entries(byApp).sort((x, y) => y[1] - x[1]).map(([a]) => a);
+  const color = { idle: "var(--idle)" };
+  apps.forEach((a, i) => color[a] = i < COLORS.length ? COLORS[i] : "var(--other)");
+  // 同一个程序连着用的片段合成一整段，边缘才不会碎
+  const blocks = [];
+  for (const [a, b, app, title] of segs) {
+    const last = blocks.at(-1);
+    if (last && last.app === app && a - last.b <= 60) last.b = b;
+    else blocks.push({ a, b, app, titles: {} });
+    if (title) { const u = blocks.at(-1).titles; u[title] = (u[title] || 0) + b - a; }
+  }
+  $("timeline").replaceChildren(...blocks.map(({ a, b, app, titles }) => {
+    const d = place(el("div"), a, b);
     d.style.background = color[app];
-    d.onmousemove = e => showTip(e, `${clock(a)}–${clock(b)}  ${app === "idle" ? t("idle") : nice(app)}${title ? "\n" + title : ""}`);
-    d.onmouseleave = () => tip.style.display = "none";
-    return d;
+    const top = Object.entries(titles).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([x]) => x);
+    return tipOn(d, `${clock(a)}–${clock(b)}  ${app === "idle" ? t("idle") : nice(app)}${top.length ? "\n" + top.join("\n") : ""}`);
   }));
-  const ticks = [], step = span > 8 * 3600 ? 3 : 1;
+  const ticks = [], step = span > 8 * 3600 ? 3 : span > 4 * 3600 ? 2 : 1;
   for (let h = start / 3600; h <= end / 3600; h += step) {
     ticks.push(el("span", { textContent: h + ":00", style: `left:${(h * 3600 - start) / span * 100}%` }));
   }
   $("ticks").replaceChildren(...ticks);
-  $("legend").replaceChildren(...apps.slice(0, COLORS.length).concat([["idle"]]).map(([a]) => {
-    const i = el("i"); i.style.background = color[a];
-    return el("span", {}, [i, a === "idle" ? t("idle") : nice(a)]);
+  const leg = apps.slice(0, COLORS.length).map(a => [color[a], nice(a)]);
+  if (apps.length > COLORS.length) leg.push(["var(--other)", t("other")]);
+  leg.push(["var(--idle)", t("idle")]);
+  $("legend").replaceChildren(...leg.map(([c, name]) => {
+    const i = el("i"); i.style.background = c;
+    return el("span", {}, [i, name]);
   }));
 
-  // 各程序
-  const max = apps.length ? apps[0][1] : 1;
-  $("apps").replaceChildren(...(apps.length ? apps.slice(0, 15).map(([a, s]) => {
-    const bar = el("div", { className: "bar" });
-    bar.style.width = (s / max * 100) + "%"; bar.style.background = color[a];
-    return el("div", { className: "row" }, [el("div", { className: "name", textContent: nice(a), title: a }), el("div", {}, [bar]), el("div", { className: "num", textContent: fmt(s) })]);
-  }) : [el("div", { className: "empty", textContent: t("noDay") })]));
+  const f = focusOf(day);
+  $("focusLine").replaceChildren(...f.runs.map(r => {
+    const d = place(el("div"), r.a, r.b), long = r.b - r.a >= FOCUS_MIN;
+    d.style.background = long ? "var(--focus)" : "color-mix(in srgb, var(--focus) 30%, transparent)";
+    return tipOn(d, `${clock(r.a)}–${clock(r.b)}  ${gname(r.g)}\n${t("cont", fmt(r.b - r.a))}`);
+  }));
 
+  renderOverview(day, segs, active, idle, f, start, span, byGroup);
   renderTitles();
   renderPie(byGroup, active);
-  renderFocus(day, start, span);
-  renderGoals(day);
 }
 
-// 分类和目标：上面一条按学习 / 娱乐 / 其他分色，下面每个目标一根进度条
-function renderGoals(day) {
-  const c = catTotals(day), all = c.study + c.fun + c.other;
+// ===== 第一块：总时间 + 四个小卡片 =====
+function renderOverview(day, segs, active, idle, f, start, span, byGroup) {
+  const m = Math.round(active / 60);
+  $("bigTotal").replaceChildren(...(Math.floor(m / 60) ? [String(Math.floor(m / 60)), el("small", { textContent: "h" })] : []),
+    String(m % 60), el("small", { textContent: "m" }));
+  const c = catTotals(day), all = c.study + c.fun + c.other || 1;
   $("catBar").replaceChildren(...["study", "fun", "other"].filter(k => c[k]).map(k => {
-    const d = el("div");
-    d.style.width = (c[k] / all * 100) + "%"; d.style.background = CAT_COLOR[k];
-    d.onmousemove = e => showTip(e, `${t(k)}  ${fmt(c[k])} (${Math.round(c[k] / all * 100)}%)`);
-    d.onmouseleave = () => tip.style.display = "none";
-    return d;
+    const d = el("div"); d.style.flex = c[k]; d.style.background = CAT_COLOR[k];
+    return tipOn(d, `${t(k)}  ${fmt(c[k])} (${Math.round(c[k] / all * 100)}%)`);
   }));
   $("catLegend").replaceChildren(...["study", "fun", "other"].map(k => {
     const i = el("i"); i.style.background = CAT_COLOR[k];
-    return el("span", {}, [i, `${t(k)} ${fmt(c[k])}`]);
+    return el("span", {}, [i, `${t(k)} ${fmtS(c[k])}`]);
   }));
-  const rows = [], mins = m => fmt(m * 60), use = perDay[day] || {};
-  const row = (name, used, goal, isMin) => {
-    const done = isMin ? used >= goal : used <= goal, k = Math.min(used / goal, 1);
-    const bar = el("div"); bar.style.width = (k * 100) + "%";
-    bar.style.background = isMin ? (done ? "var(--good-mark)" : "var(--study)") : (done ? "var(--fun)" : "var(--critical)");
-    rows.push(el("div", { className: "goal-row" }, [el("div", { className: "name", textContent: name, title: name }),
-      el("div", { className: "track" }, [bar]),
-      el("div", { className: "num " + (done ? (isMin ? "ok" : "") : (isMin ? "" : "over")),
-        textContent: `${fmt(used)} / ${fmt(goal)}${done && isMin ? " ✓" : ""}` })]));
-  };
-  const g = SET.goals || {};
-  if (g.study_min > 0) row(t("goalStudy", mins(g.study_min)), c.study, g.study_min * 60, true);
-  if (g.fun_max > 0) row(t("goalFun", mins(g.fun_max)), c.fun, g.fun_max * 60, false);
-  for (const l of SET.limits || []) if (l.daily > 0) row(t("goalItem", gname(l.item), mins(l.daily)), use[l.item] || 0, l.daily * 60, false);
-  const hints = [];
-  if (!Object.keys(SET.categories).length) hints.push(t("noCats"));
-  if (!rows.length) hints.push(t("noGoals"));
-  $("goals").replaceChildren(...rows, ...hints.map(h => el("p", { className: "note", textContent: h })));
-}
+  const first = segs.length ? clock(segs[0][0]) : "-", last = segs.length ? clock(segs[segs.length - 1][1]) : "-";
+  const facts = [[t("firstLast"), `${first} – ${last}`], [t("away"), fmtS(idle)],
+                 [t("perHour"), f.active ? t("times", Math.round(f.perHour)) : "-"]];
+  if (f.studyAct) facts.push([t("studyFocus"), Math.round(f.studyScore * 100) + "%"]);
+  $("facts").replaceChildren(...facts.map(([k, v]) => el("div", {}, [k, el("b", { textContent: v })])));
 
-function renderFocus(day, start, span) {
-  const f = focusOf(day);
+  const g = SET.goals || {}, mins = x => fmtS(x * 60);
+  // 学习：半圆仪表（离目标还差多少）
+  const head = (a, b) => el("div", { className: "h" }, [el("span", { textContent: a }), el("span", { textContent: b })]);
+  const big = s => { const mm = Math.round(s / 60), h = Math.floor(mm / 60), v = el("div", { className: "v" });
+    v.append(...(h ? [String(h), el("small", { textContent: "h" }), String(mm % 60).padStart(2, "0"), el("small", { textContent: "m" })]
+                   : [String(mm), el("small", { textContent: t("unitMin") })]));
+    return v; };
+  const share = k => { const p = Math.round(c[k] / all * 100), bar = el("div", { className: "share" }, [el("div")]);
+    bar.firstChild.style.width = p + "%"; return [bar, el("div", { className: "foot", textContent: t("share", p) })]; };
+  if (g.study_min > 0) {
+    const goal = g.study_min * 60, p = Math.min(c.study / goal, 1), pct = Math.round(c.study / goal * 100);
+    const gs = svg("svg", { class: "gauge", viewBox: "0 0 100 56" });
+    gs.append(svg("path", { d: "M8 50 A42 42 0 0 1 92 50", fill: "none", stroke: "rgba(0,0,0,.16)", "stroke-width": 11, "stroke-linecap": "round" }));
+    if (p > 0) gs.append(svg("path", { d: "M8 50 A42 42 0 0 1 92 50", fill: "none", stroke: "#0b0b0e", "stroke-width": 11,
+      "stroke-linecap": "round", pathLength: 100, "stroke-dasharray": `${p * 100} 200` }));
+    const tx = svg("text", { x: 50, y: 49, "text-anchor": "middle" }); tx.textContent = pct + "%"; gs.append(tx);
+    $("tStudy").replaceChildren(head(t("study"), t("goal", mins(g.study_min))), el("div", { className: "gauge-row" }, [big(c.study), gs]),
+      el("div", { className: "foot", textContent: c.study >= goal ? t("reached") : t("left", fmt(goal - c.study)) }));
+  } else $("tStudy").replaceChildren(head(t("study"), t("noGoal")), big(c.study), ...share("study"));
+
+  // 娱乐：带上限刻度的横条，超出的部分画斜纹
+  if (g.fun_max > 0) {
+    const goal = g.fun_max * 60, over = c.fun > goal, scale = over ? c.fun : goal * 1.25;
+    const lim = el("div", { className: "limit" }), x = goal / scale * 100;
+    const fill = el("div", { className: "fill" }); fill.style.width = (Math.min(c.fun, goal) / scale * 100) + "%";
+    if (over) fill.style.borderRadius = "7px 0 0 7px";
+    lim.append(fill);
+    if (over) { const o = el("div", { className: "over" }); o.style.left = x + "%"; lim.append(o); }
+    const mk = el("div", { className: "mark" }, [el("span", { textContent: t("limit", mins(g.fun_max)) })]);
+    mk.style.left = x + "%";
+    mk.firstChild.style[x > 60 ? "right" : "left"] = "6px";
+    lim.append(mk);
+    $("tFun").replaceChildren(head(t("fun"), over ? t("over", fmtS(c.fun - goal)) : t("remain", fmtS(goal - c.fun))), big(c.fun), lim);
+  } else $("tFun").replaceChildren(head(t("fun"), t("noGoal")), big(c.fun), ...share("fun"));
+
+  // 专注度：一天的专注时间带
   const L = f.longest;
-  $("focusNums").replaceChildren(...[
-    [f.active ? Math.round(f.score * 100) + "%" : "-", t("focus")],
-    [L ? fmt(L.b - L.a) : "-", L ? t("longestAt", gname(L.g), clock(L.a)) : t("longest")],
-    [t("times", f.deep.length), t("deep")],
-    [f.active ? t("times", Math.round(f.perHour)) : "-", t("perHour")],
-    [f.studyAct ? Math.round(f.studyScore * 100) + "%" : "-", t("studyFocus")],
-  ].map(([v, k]) => el("div", {}, [el("div", { className: "v", textContent: v }), el("div", { className: "k", textContent: k })])));
-  $("focusLine").replaceChildren(...f.runs.map(r => {
-    const d = el("div"), long = r.b - r.a >= FOCUS_MIN;
-    d.style.left = ((r.a - start) / span * 100) + "%";
-    d.style.width = Math.max((r.b - r.a) / span * 100, 0.08) + "%";
-    d.style.background = long ? "var(--c1)" : "color-mix(in srgb, var(--c1) 22%, transparent)";
-    d.onmousemove = e => showTip(e, `${clock(r.a)}–${clock(r.b)}  ${gname(r.g)}\n${t("cont", fmt(r.b - r.a))}`);
-    d.onmouseleave = () => tip.style.display = "none";
+  const band = el("div", { className: "band" }, f.runs.map(r => {
+    const d = el("div"); d.style.left = ((r.a - start) / span * 100) + "%"; d.style.width = Math.max((r.b - r.a) / span * 100, 0.1) + "%";
+    d.style.background = r.b - r.a >= FOCUS_MIN ? "var(--focus)" : "color-mix(in srgb, var(--focus) 30%, transparent)";
     return d;
   }));
-  $("focusTicks").replaceChildren(...[...$("ticks").children].map(t => t.cloneNode(true)));
+  const v = el("div", { className: "v", textContent: f.active ? Math.round(f.score * 100) : "-" });
+  if (f.active) v.append(el("small", { textContent: "%" }));
+  const tf = $("tFocus");
+  tf.replaceChildren(head(t("focus"), L ? t("longest", fmtS(L.b - L.a)) : ""), v, band,
+    el("div", { className: "band-ax" }, [el("span", { textContent: clock(start) }), el("span", { textContent: clock(Math.min(start + span, 86399)) })]));
+  tipOn(tf, () => (L ? t("longestAt", gname(L.g), clock(L.a)) + "\n" : "") + t("focusNote"));
+
+  // 用得最多：前三名排行条，颜色跟着分类走
+  const top = Object.entries(byGroup).sort((x, y) => y[1].total - x[1].total).slice(0, 3);
+  const mx = top.length ? top[0][1].total : 1;
+  $("tTop").replaceChildren(head(t("topH"), t("top3")), el("div", { className: "rank" }, top.length ? top.map(([gr, o]) => {
+    const i = el("i"); i.style.width = (o.total / mx * 100) + "%"; i.style.background = CAT_COLOR[catOf(gr)];
+    return el("div", { title: gname(gr) }, [el("span", { className: "n", textContent: gname(gr) }), el("span", { className: "b" }, [i]),
+      el("span", { className: "t num", textContent: fmtS(o.total) })]);
+  }) : [el("div", { className: "empty", textContent: t("noDay") })]));
+
+  // 单个项目的每日上限（设置 → 提醒 里填了“每天最多”的）
+  const use = perDay[day] || {};
+  $("items").replaceChildren(...(SET.limits || []).filter(l => l.daily > 0).map(l => {
+    const used = use[l.item] || 0, goal = l.daily * 60, over = used > goal;
+    const bar = el("div"); bar.style.width = Math.min(used / goal, 1) * 100 + "%"; bar.style.background = over ? "var(--fun)" : "var(--soft)";
+    return el("div", { className: "goal-row" }, [el("span", { textContent: t("goalItem", gname(l.item), fmtS(goal)) }),
+      el("div", { className: "track" }, [bar]), el("b", { className: over ? "over" : "", textContent: fmtS(used) })]);
+  }));
+  const hints = [];
+  if (!Object.keys(SET.categories).length) hints.push(t("noCats"));
+  if (!(g.study_min > 0) && !(g.fun_max > 0)) hints.push(t("noGoals"));
+  $("hint").hidden = !hints.length; $("hint").textContent = hints.join("  ");
 }
 
 // 环形图：选中那天按网站 / 程序的占比，前 6 项 + 其他
 function renderPie(byGroup, active) {
-  const NS = "http://www.w3.org/2000/svg";
-  const mk = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
   const all = Object.entries(byGroup).map(([g, v]) => [gname(g), v.total]).sort((x, y) => y[1] - x[1]);
   const parts = all.slice(0, 6).map(([g, v], i) => [g, v, COLORS[i]]);
   const rest = all.slice(6).reduce((s, [, v]) => s + v, 0);
   if (rest > 0) parts.push([t("others", all.length - 6), rest, "var(--other)"]);
-  const root = mk("svg", { viewBox: "0 0 220 220" });
-  const cx = 110, cy = 110, R = 104, r = 66;
-  if (!active) {
-    root.append(mk("circle", { cx, cy, r: (R + r) / 2, fill: "none", stroke: "var(--line)", "stroke-width": R - r }));
-  }
+  const root = svg("svg", { viewBox: "0 0 220 220" });
+  const cx = 110, cy = 110, R = 104, r = 70;
+  root.append(svg("circle", { cx, cy, r: (R + r) / 2, fill: "none", stroke: "#1a1a1f", "stroke-width": R - r }));
   let ang = -Math.PI / 2;
   const pt = (a, rad) => `${cx + rad * Math.cos(a)},${cy + rad * Math.sin(a)}`;
   parts.forEach(([g, v, c]) => {
     const da = v / active * Math.PI * 2, a2 = ang + Math.min(da, Math.PI * 2 - 1e-4), big = da > Math.PI ? 1 : 0;
-    const p = mk("path", { d: `M${pt(ang, R)}A${R},${R} 0 ${big} 1 ${pt(a2, R)}L${pt(a2, r)}A${r},${r} 0 ${big} 0 ${pt(ang, r)}Z`,
-      fill: c, stroke: "var(--card)", "stroke-width": 2, "stroke-linejoin": "round" });
-    p.onmousemove = e => showTip(e, `${g}\n${fmt(v)} (${Math.round(v / active * 100)}%)`);
-    p.onmouseleave = () => tip.style.display = "none";
+    const p = svg("path", { d: `M${pt(ang, R)}A${R},${R} 0 ${big} 1 ${pt(a2, R)}L${pt(a2, r)}A${r},${r} 0 ${big} 0 ${pt(ang, r)}Z`,
+      fill: c, stroke: "var(--board)", "stroke-width": 2, "stroke-linejoin": "round" });
+    tipOn(p, `${g}\n${fmt(v)} (${Math.round(v / active * 100)}%)`);
     root.append(p); ang = a2;
   });
-  const t1 = mk("text", { x: cx, y: cy + 4, "text-anchor": "middle", class: "pie-c1" }); t1.textContent = active ? fmt(active) : t("noRec");
-  const t2 = mk("text", { x: cx, y: cy + 24, "text-anchor": "middle", class: "pie-c2" }); t2.textContent = t("active");
+  const t1 = svg("text", { x: cx, y: cy + 4, "text-anchor": "middle", class: "pie-c1" }); t1.textContent = active ? fmtS(active) : t("noRec");
+  const t2 = svg("text", { x: cx, y: cy + 24, "text-anchor": "middle", class: "pie-c2" }); t2.textContent = t("active");
   root.append(t1, t2);
   $("pie").replaceChildren(root);
   $("pieList").replaceChildren(...parts.map(([g, v, c]) => {
     const i = el("i"); i.style.background = c;
     return el("li", { title: g }, [i, el("span", { className: "n", textContent: g }),
-      el("span", { className: "num", textContent: fmt(v) }), el("span", { className: "pct", textContent: Math.round(v / active * 100) + "%" })]);
+      el("span", { className: "m", textContent: fmtS(v) }), el("span", { className: "pct", textContent: Math.round(v / active * 100) + "%" })]);
   }));
 }
 
-// ===== 近几天对比 =====
-const todayStr = (() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; })();
-const ds = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
-const addDays = (d, k) => { const t = new Date(d + "T00:00"); t.setDate(t.getDate() + k); return ds(t); };
+// ===== 日期工具 =====
+const todayStr = (() => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; })();
+const ds = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+const addDays = (d, k) => { const x = new Date(d + "T00:00"); x.setDate(x.getDate() + k); return ds(x); };
 const weekStart = d => addDays(d, -((new Date(d + "T00:00").getDay() + 6) % 7));   // 那周的周一
 const wday = d => t("wdSun")[new Date(d + "T00:00").getDay()];
 const longLabel = d => t("long", d, wday(d)) + (d === todayStr ? t("todaySuffix") : "");
@@ -672,10 +685,10 @@ const dayLabel = d => d === todayStr ? t("today") : t("short", d, wday(d));
 const daysAsc = days.slice().reverse();
 const perDay = {}, grand = {};
 for (const d of daysAsc) {
-  const t = perDay[d] = {};
+  const x = perDay[d] = {};
   for (const [a, b, app, , grp = app] of DATA[d]) {
     if (app === "idle") continue;
-    t[grp] = (t[grp] || 0) + b - a;
+    x[grp] = (x[grp] || 0) + b - a;
     grand[grp] = (grand[grp] || 0) + b - a;
   }
 }
@@ -716,42 +729,48 @@ function catTotals(d) {
 }
 const dayTotal = d => d in perDay ? Object.values(perDay[d]).reduce((x, y) => x + y, 0) : 0;
 
-// 一周对比：周一到周日，左右按钮看上一周 / 下一周；选某天时自动跳到那天所在的周
+// ===== 一周对比：周一到周日，左右按钮看上一周 / 下一周；选某天时自动跳到那天所在的周 =====
 let shownWeek = null;
 function showWeek(mon) {
   shownWeek = mon;
   const week = [...Array(7)].map((_, i) => addDays(mon, i));
-  $("cmpTitle").textContent = t("weekCmp", `${+week[0].slice(5, 7)}/${+week[0].slice(8)} – ${+week[6].slice(5, 7)}/${+week[6].slice(8)}`);
+  $("cmpTitle").innerHTML = t("weekCmp", `${t("md", week[0])} – ${t("md", week[6])}`);
   $("wPrev").disabled = week[0] <= daysAsc[0];
   $("wNext").disabled = week[6] >= daysAsc.at(-1);
   $("wThis").disabled = mon === weekStart(daysAsc.at(-1));
-  renderDayBars(week);
+  renderWeek(week);
   renderTable(week);
 }
 
-// 每天总时长：单色横条，选中的那天颜色深，点一下切到那天
-function renderDayBars(week) {
-  const max = Math.max(...week.map(dayTotal), 1);
-  $("dayBars").replaceChildren(...week.map(d => {
-    const has = d in DATA, sel = d === selectedDay;
-    const c = catTotals(d), bar = el("div", { className: "stack" }, ["study", "fun", "other"].map(k => {
-      const s = el("div"); s.style.width = (c[k] / (dayTotal(d) || 1) * 100) + "%"; s.style.background = CAT_COLOR[k];
-      return s;
-    }));
-    bar.style.width = (dayTotal(d) / max * 100) + "%";
-    bar.style.opacity = sel ? 1 : .45;
-    bar.title = ["study", "fun", "other"].map(k => `${t(k)} ${fmt(c[k])}`).join("  ");
-    const row = el("div", { className: "row" + (has ? " pick" : " none") + (sel ? " on" : "") }, [
-      el("div", { className: "name", textContent: dayLabel(d) }), el("div", {}, [bar]),
-      el("div", { className: "num", textContent: has ? fmt(dayTotal(d)) : t("noRecord") })]);
-    if (has) row.onclick = () => selectDay(d);
-    return row;
+// 每天一竖列（像七日天气）：按学习 / 娱乐 / 其他叠起来，点一下切到那天
+function renderWeek(week) {
+  const max = Math.max(...week.map(dayTotal), 1), g = SET.goals || {};
+  $("week").replaceChildren(...week.map(d => {
+    const has = d in DATA, c = catTotals(d), tot = dayTotal(d);
+    const col = el("div", { className: "col" }, has ? ["study", "fun", "other"].filter(k => c[k]).map(k => {
+      const i = el("i"); i.style.height = Math.max(c[k] / max * 140 - 3, 3) + "px"; i.style.background = CAT_COLOR[k]; return i;
+    }) : []);
+    let goal = " ", gc = "";
+    if (has && g.fun_max > 0 && c.fun > g.fun_max * 60) { goal = t("funOver"); gc = "var(--fun)"; }
+    else if (has && g.study_min > 0 && c.study >= g.study_min * 60) { goal = t("studyOk"); gc = "var(--study)"; }
+    else if (has && g.fun_max > 0) { goal = t("funOk"); gc = "var(--study)"; }
+    const gl = el("div", { className: "goal", textContent: goal }); gl.style.color = gc;
+    const b = el("button", { className: ["day", has ? "has" : "none", d === selectedDay && "sel"].filter(Boolean).join(" ") }, [
+      el("div", { className: "d", textContent: d === todayStr ? t("today") : t("wd", wday(d)) }),
+      el("div", { className: "dt", textContent: t("md", d) }), col,
+      el("div", { className: "tot", textContent: has ? fmtS(tot) : "–" }), gl]);
+    if (has) { b.onclick = () => selectDay(d); tipOn(b, ["study", "fun", "other"].map(k => `${t(k)}  ${fmt(c[k])}`).join("\n")); }
+    else b.disabled = true;
+    return b;
   }));
   $("dayLegend").replaceChildren(...["study", "fun", "other"].map(k => {
     const i = el("i"); i.style.background = CAT_COLOR[k];
     return el("span", {}, [i, t(k)]);
   }));
 }
+
+// 格子底色：同一个紫色，越多越亮
+const heat = (td, k, base = "var(--seq)") => { if (k > 0) td.style.background = `color-mix(in srgb, ${base} ${Math.round(12 + k * 78)}%, #16161a)`; };
 
 // 每项 × 每天的表格：格子写分钟数，用得越多颜色越深；只算这一周
 function renderTable(week) {
@@ -764,18 +783,17 @@ function renderTable(week) {
   const head = el("tr", {}, [el("th"), ...week.map(d => el("th", { textContent: dayLabel(d), className: d === selectedDay ? "sel" : "" }))]);
   const rows = items.map(g => el("tr", {}, [el("td", { className: "name", textContent: gname(g), title: gname(g) }),
     ...week.map(d => {
-      const v = val(d, g), k = v / max, m = Math.round(v / 60);
+      const v = val(d, g), m = Math.round(v / 60);
       const td = el("td", { className: "cell", textContent: m ? m : "–", title: t("cellTip", dayLabel(d), gname(g), fmt(v)) });
-      td.style.background = `color-mix(in srgb, var(--c1) ${Math.round(k * 85)}%, transparent)`;
-      if (k > 0.5) td.style.color = "#fff";
+      heat(td, v / max);
       return td;
     })]));
   const catRows = ["study", "fun"].map(k => {
     const vals = week.map(d => d in DATA ? catTotals(d)[k] : null), mx = Math.max(...vals, 1);
     return el("tr", { className: "head-row" }, [el("td", { className: "name", textContent: t(k) }), ...vals.map(v => {
       const td = el("td", { className: "cell", textContent: v === null ? "–" : Math.round(v / 60) });
-      if (v) td.style.background = `color-mix(in srgb, ${CAT_COLOR[k]} ${Math.round(v / mx * 70)}%, transparent)`;
-      if (v / mx > 0.6) td.style.color = "#fff";
+      if (v) { td.style.background = `color-mix(in srgb, ${CAT_COLOR[k]} ${Math.round(15 + v / mx * 85)}%, #16161a)`;
+               if (v / mx > 0.45) td.style.color = "var(--ink)"; }
       return td;
     })]);
   });
@@ -785,11 +803,43 @@ function renderTable(week) {
   $("table").replaceChildren(el("table", { className: "grid-table" }, [head, ...rows, total]));
 }
 
-// 每周趋势：每一列是一周，格子是那周平均每天的分钟数
+// ===== 每周趋势：上面两条折线（学习 / 娱乐日均），下面是详细的表 =====
 function renderTrend() {
   const weeks = [];
   for (const d of daysAsc) { const w = weekStart(d); if (weeks.at(-1)?.mon !== w) weeks.push({ mon: w, days: [] }); weeks.at(-1).days.push(d); }
   const avg = (w, f) => w.days.reduce((s, d) => s + f(d), 0) / w.days.length;
+
+  // 折线：一个纵轴（分钟），每个点可以悬停看数字，最后一个点直接标数字
+  const lines = [["study", w => avg(w, d => catTotals(d).study) / 60], ["fun", w => avg(w, d => catTotals(d).fun) / 60]];
+  const W = 1000, H = 220, padL = 46, padR = 46, padT = 26, padB = 30;
+  const vals = lines.map(([, f]) => weeks.map(f)), top = Math.max(...vals.flat(), 10);
+  const step = top > 240 ? 60 : top > 120 ? 30 : top > 60 ? 20 : 10, ymax = Math.ceil(top / step) * step;
+  const X = i => weeks.length === 1 ? W / 2 : padL + i * (W - padL - padR) / (weeks.length - 1);
+  const Y = v => padT + (1 - v / ymax) * (H - padT - padB);
+  const root = svg("svg", { class: "trend-svg", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none" });
+  for (let v = 0; v <= ymax; v += step) {
+    root.append(svg("line", { x1: padL, x2: W - padR, y1: Y(v), y2: Y(v), stroke: "#1f1f25", "stroke-width": 1, "vector-effect": "non-scaling-stroke" }));
+  }
+  const every = Math.ceil(weeks.length / 8);
+  weeks.forEach((w, i) => { if (i % every === 0 || i === weeks.length - 1) {
+    const tx = svg("text", { x: X(i), y: H - 6, "text-anchor": "middle" }); tx.textContent = t("weekOf", t("md", w.mon)); root.append(tx); } });
+  lines.forEach(([k], li) => {
+    const pts = vals[li].map((v, i) => `${X(i)},${Y(v)}`).join(" "), color = k === "study" ? "#5fe0c8" : "#ff6b8b";
+    root.append(svg("polyline", { points: pts, fill: "none", stroke: color, "stroke-width": 2.5, "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" }));
+    vals[li].forEach((v, i) => {
+      const hit = svg("circle", { cx: X(i), cy: Y(v), r: 14, fill: "transparent" });
+      tipOn(hit, `${t("weekOf", t("md", weeks[i].mon))}\n${t(k)}: ${fmt(v * 60)} / ${lang === "zh" ? "天" : "day"}`);
+      root.append(svg("circle", { cx: X(i), cy: Y(v), r: 5, fill: color, stroke: "#0f0f12", "stroke-width": 2, "vector-effect": "non-scaling-stroke" }), hit);
+    });
+    const lv = vals[li].at(-1), lab = svg("text", { x: X(weeks.length - 1), y: Y(lv) - 12, "text-anchor": "middle", class: "lab" });
+    lab.textContent = fmtS(lv * 60); root.append(lab);
+  });
+  $("trendChart").replaceChildren(root);
+  $("trendLegend").replaceChildren(...[["study", "studyAvg"], ["fun", "funAvg"]].map(([k, l]) => {
+    const i = el("i"); i.style.background = CAT_COLOR[k]; return el("span", {}, [i, t(l)]);
+  }));
+
+  // 详细的表
   const items = Object.entries(grand).sort((x, y) => y[1] - x[1]).slice(0, 10).map(([g]) => g);
   const rows = [
     [t("active"), w => avg(w, dayTotal) / 60, v => Math.round(v), true],
@@ -801,16 +851,11 @@ function renderTrend() {
     ...items.map(g => [gname(g), w => avg(w, d => (perDay[d] || {})[g] || 0) / 60, v => Math.round(v) || "–", false]),
   ];
   const head = el("tr", {}, [el("th"), ...weeks.map(w => el("th", {
-    textContent: t("weekOf", `${+w.mon.slice(5, 7)}/${+w.mon.slice(8)}`), title: t("daysRec", w.days.length) }))]);
+    textContent: t("weekOf", t("md", w.mon)), title: t("daysRec", w.days.length) }))]);
   const trs = rows.map(([name, f, show, bold]) => {
-    const vals = weeks.map(f), max = Math.max(...vals, 1e-9);
+    const vs = weeks.map(f), max = Math.max(...vs, 1e-9);
     return el("tr", { className: bold ? "head-row" : "" }, [el("td", { className: "name", textContent: name, title: name }),
-      ...vals.map(v => {
-        const k = v / max, td = el("td", { className: "cell", textContent: show(v) });
-        td.style.background = `color-mix(in srgb, var(--c1) ${Math.round(k * (bold ? 80 : 70))}%, transparent)`;
-        if (k > 0.6) td.style.color = "#fff";
-        return td;
-      })]);
+      ...vs.map(v => { const td = el("td", { className: "cell", textContent: show(v) }); heat(td, v / max); return td; })]);
   });
   $("trend").replaceChildren(el("table", { className: "grid-table" }, [head, ...trs]));
 }
@@ -823,8 +868,9 @@ $("mDetail").onclick = () => { mode = "detail"; renderTitles(); };
 
 function titleRow(k, s, cls = "") {
   const [app, title] = k.split("\u0000");
-  return el("li", { className: cls }, [el("span", { className: "num", textContent: fmt(s), style: "width:80px;text-align:left" }),
-    el("div", { className: "t", title }, [el("div", { textContent: title || t("untitled") }), el("div", { className: "a", textContent: nice(app) })])]);
+  return el("li", { className: cls }, [
+    el("div", { className: "t", title }, [el("div", { textContent: title || t("untitled") }), el("div", { className: "a", textContent: nice(app) })]),
+    el("span", { className: "tm", textContent: fmtS(s) })]);
 }
 
 function renderTitles() {
@@ -832,18 +878,16 @@ function renderTitles() {
   $("mDetail").classList.toggle("on", mode === "detail");
   const sortDesc = o => Object.entries(o).sort((x, y) => y[1] - x[1]);
   if (mode === "detail") {
-    $("titlesHead").textContent = t("titlesTop");
-    $("titles").replaceChildren(...sortDesc(current.byTitle).slice(0, 20).map(([k, s]) => titleRow(k, s)));
+    $("titles").replaceChildren(...sortDesc(current.byTitle).slice(0, 30).map(([k, s]) => titleRow(k, s)));
     return;
   }
-  $("titlesHead").textContent = t("titlesMerge");
   const rows = [];
   Object.entries(current.byGroup).sort((x, y) => y[1].total - x[1].total).slice(0, 20).forEach(([name, g]) => {
     const items = sortDesc(g.items), isOpen = expanded.has(name);
     const li = el("li", { className: "grp" }, [
-      el("span", { className: "num", textContent: fmt(g.total), style: "width:80px;text-align:left" }),
       el("div", { className: "t" }, [el("div", {}, [el("span", { className: "arrow", textContent: isOpen ? "▾" : "▸" }), gname(name)]),
-        el("div", { className: "a", textContent: t("nItems", items.length) })])]);
+        el("div", { className: "a", textContent: t("nItems", items.length) })]),
+      el("span", { className: "tm", textContent: fmtS(g.total) })]);
     li.onclick = () => { isOpen ? expanded.delete(name) : expanded.add(name); renderTitles(); };
     rows.push(li);
     if (isOpen) items.slice(0, 30).forEach(([k, s]) => rows.push(titleRow(k, s, "sub")));
@@ -852,8 +896,6 @@ function renderTitles() {
 }
 
 applyStatic();
-// 往下滚动后顶栏才出现毛玻璃背景
-addEventListener("scroll", () => document.querySelector("header").classList.toggle("scrolled", scrollY > 8), { passive: true });
 $("lang").onclick = e => { e.stopPropagation(); setLang(lang === "zh" ? "en" : "zh"); };
 addEventListener("keydown", e => { if ((e.key === "l" || e.key === "L") && !e.ctrlKey && !e.metaKey && !e.altKey) setLang(lang === "zh" ? "en" : "zh"); });
 if (days.length) { buildNav(); selectDay(days[0]); renderTrend(); }

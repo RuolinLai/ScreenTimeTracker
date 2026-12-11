@@ -4,7 +4,7 @@
 
 tkinter 自带的控件很难做好看，所以这里大部分控件是用 Canvas 自己画的，
 圆角用 PIL 先画成抗锯齿的图片再贴上去，边缘才不会有锯齿。
-颜色跟着 Windows 的浅色 / 深色模式走；分类颜色和报告页面用同一套（学习蓝、娱乐橙）。
+颜色是"经典黑"：纯黑底、深灰圆角卡片，学习青绿、娱乐玫红，和报告页面同一套。
 """
 
 import ctypes
@@ -42,7 +42,15 @@ def dark_mode():
         return False
 
 
-C = DARK if dark_mode() else LIGHT
+# 经典黑：设置窗口、托盘面板、报告都用这一套（不再跟着 Windows 的浅色 / 深色走）
+CLASSIC = {
+    "bg": "#000000", "sidebar": "#000000", "surface": "#111114", "tile": "#1c1c1f", "hover": "#1a1a1f",
+    "press": "#26262c", "line": "#1f1f25", "text": "#f4f4f6", "text2": "#a9a9b1", "text3": "#7c7c85",
+    "accent": "#5fe0c8", "accent_hover": "#7ce8d5", "accent_soft": "#10261f", "on_accent": "#0b0b0e",
+    "study": "#5fe0c8", "fun": "#ff6b8b", "other": "#62626b",
+    "good": "#5fe0c8", "critical": "#ff6b8b", "track": "#1f1f24",
+}
+C = CLASSIC
 
 # ---------------- 字体、尺寸 ----------------
 
@@ -95,7 +103,7 @@ def style_window(win, rounded=True):
         val = ctypes.c_int
         if rounded:
             dwm(hwnd, 33, ctypes.byref(val(2)), 4)                                   # 圆角
-        dwm(hwnd, 20, ctypes.byref(val(1 if C is DARK else 0)), 4)                   # 深色标题栏
+        dwm(hwnd, 20, ctypes.byref(val(1)), 4)                                       # 深色标题栏
         bgr = int(C["bg"][5:7] + C["bg"][3:5] + C["bg"][1:3], 16)
         dwm(hwnd, 35, ctypes.byref(val(bgr)), 4)                                     # 标题栏颜色
     except Exception:
@@ -150,11 +158,12 @@ def app_icon_image(paused=False, size=64):
     S = 64 * k
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    color = (150, 150, 158) if paused else (91, 75, 219)
-    d.rounded_rectangle((2 * k, 2 * k, 62 * k, 62 * k), radius=16 * k, fill=color)
-    d.ellipse((14 * k, 14 * k, 50 * k, 50 * k), outline="white", width=5 * k)
-    d.rounded_rectangle((30 * k, 20 * k, 34 * k, 33 * k), radius=2 * k, fill="white")
-    d.line((32 * k, 32 * k, 40 * k, 38 * k), fill="white", width=4 * k)
+    color = (150, 150, 158) if paused else (95, 224, 200)   # 记录中是学习的青绿色，暂停是灰色
+    ink = (11, 11, 14)
+    d.rounded_rectangle((2 * k, 2 * k, 62 * k, 62 * k), radius=18 * k, fill=color)
+    d.ellipse((14 * k, 14 * k, 50 * k, 50 * k), outline=ink, width=5 * k)
+    d.rounded_rectangle((30 * k, 20 * k, 34 * k, 33 * k), radius=2 * k, fill=ink)
+    d.line((32 * k, 32 * k, 40 * k, 38 * k), fill=ink, width=4 * k)
     return img.resize((size, size), Image.LANCZOS)
 
 
@@ -167,7 +176,7 @@ def app_icon():
 class Card(tk.Frame):
     """圆角卡片：背景是一张圆角图片，内容放在 .body 里，高度跟着内容走"""
 
-    def __init__(self, parent, pad=16, radius=10, color=None, border=True, **kw):
+    def __init__(self, parent, pad=16, radius=20, color=None, border=False, **kw):
         bg = parent.cget("bg")
         super().__init__(parent, bg=bg, **kw)
         self.color, self.radius, self.border = color or C["surface"], px(radius), border
@@ -226,7 +235,7 @@ class Button(tk.Canvas):
         self.delete("all")
         bg, fg = self._colors(state)
         if bg:
-            self._img = rounded(self.w, self.h, px(8), bg)
+            self._img = rounded(self.w, self.h, self.h // 2, bg)
             self.create_image(0, 0, image=self._img, anchor="nw")
         x = px(14) if self.anchor == "w" else None
         cy = self.h // 2
@@ -286,17 +295,17 @@ class Segmented(tk.Canvas):
     def _draw(self):
         self.delete("all")
         W = self.sw * len(self.options)
-        self._imgs = [rounded(W, self.h, px(8), C["track"])]
+        self._imgs = [rounded(W, self.h, self.h // 2, C["track"])]
         self.create_image(0, 0, image=self._imgs[0], anchor="nw")
         for i, (val, label) in enumerate(self.options):
             x = i * self.sw
             on = val == self.value
             if on or self.hover == i:
                 color = self.colors.get(val, C["accent"]) if on else C["press"]
-                img = rounded(self.sw - px(4), self.h - px(4), px(6), color)
+                img = rounded(self.sw - px(4), self.h - px(4), (self.h - px(4)) // 2, color)
                 self._imgs.append(img)
                 self.create_image(x + px(2), px(2), image=img, anchor="nw")
-            fg = "#ffffff" if on else C["text2"]
+            fg = C["on_accent"] if on else C["text2"]
             self.create_text(x + self.sw // 2, self.h // 2, text=label, font=f(9, "bold" if on else "normal"), fill=fg)
 
     def _click(self, e):
@@ -375,3 +384,133 @@ def fmt_minutes(sec, lang):
     if lang == "zh":
         return f"{m // 60}小时{m % 60}分" if m >= 60 else f"{m}分钟"
     return f"{m // 60}h {m % 60}m" if m >= 60 else f"{m}m"
+
+
+# ================= 经典黑：托盘面板用的颜色和"画板" =================
+#
+# 面板整块先用 PIL 画成一张图：形状放大 3 倍画再缩小（边缘平滑），
+# 文字在缩小之后再写上去（FreeType 自己会抗锯齿，字才清楚）。
+
+import os
+
+BLACK = {
+    "bg": "#000000", "board": "#0f0f12", "tile": "#1c1c1f", "tile2": "#141418", "line": "#24242a",
+    "hover": "#1e1e23", "press": "#2a2a31", "text": "#f4f4f6", "muted": "#8b8b93", "soft": "#c9c9cf",
+    "ink": "#0b0b0e", "study": "#5fe0c8", "study_hover": "#7ce8d5", "fun": "#ff6b8b", "focus": "#b4a6ff",
+    "gold": "#f2c46d", "other": "#62626b", "idle": "#26262b", "track": "#2a2a2f",
+}
+
+_FONTS_DIR = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+_FONT_FILES = {
+    "text": ["msyh.ttc", "segoeui.ttf"], "bold": ["msyhbd.ttc", "segoeuib.ttf"],
+    "num": ["segoeuib.ttf", "msyhbd.ttc"], "num2": ["seguisb.ttf", "msyhbd.ttc"],
+    "icon": ["SegoeIcons.ttf", "segmdl2.ttf"],
+}
+_font_cache = {}
+
+
+def pil_font(kind, size):
+    key = (kind, size)
+    if key not in _font_cache:
+        from PIL import ImageFont
+        for name in _FONT_FILES[kind]:
+            try:
+                _font_cache[key] = ImageFont.truetype(os.path.join(_FONTS_DIR, name), size)
+                break
+            except OSError:
+                continue
+        else:
+            _font_cache[key] = ImageFont.load_default()
+    return _font_cache[key]
+
+
+def _rgba(c, a=255):
+    c = c.lstrip("#")
+    return (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), a)
+
+
+def mix(c1, c2, k):
+    """两种颜色按比例混合：k=0 是 c1，k=1 是 c2"""
+    a, b = _rgba(c1), _rgba(c2)
+    return "#%02x%02x%02x" % tuple(round(a[i] + (b[i] - a[i]) * k) for i in range(3))
+
+
+class Painter:
+    """在一张图上按"设计像素"画东西，最后 image() 拿到屏幕像素的图"""
+    K = 3
+
+    def __init__(self, w, h, bg, scale=None):
+        self.s = scale or SCALE
+        self.w, self.h = w, h
+        k = self.s * self.K
+        self.hi = Image.new("RGBA", (round(w * k), round(h * k)), _rgba(bg))
+        self.d = ImageDraw.Draw(self.hi)
+        self.texts = []
+
+    def _p(self, *v):
+        k = self.s * self.K
+        return [round(x * k) for x in v]
+
+    # ---- 形状 ----
+    def rect(self, x, y, w, h, r, fill, outline=None, width=1):
+        self.d.rounded_rectangle(self._p(x, y, x + w, y + h), radius=self._p(r)[0], fill=_rgba(fill),
+                                 outline=_rgba(outline) if outline else None,
+                                 width=self._p(width)[0] if outline else 0)
+
+    def circle(self, cx, cy, r, fill):
+        self.d.ellipse(self._p(cx - r, cy - r, cx + r, cy + r), fill=_rgba(fill))
+
+    def arc(self, cx, cy, r, width, start, end, fill):
+        """圆弧（角度：0 是右边，顺时针），两头是圆的"""
+        import math
+        if end <= start:
+            return
+        self.d.arc(self._p(cx - r, cy - r, cx + r, cy + r), start, end, fill=_rgba(fill), width=self._p(width)[0])
+        rm = r - width / 2
+        for a in (start, end):
+            t = math.radians(a)
+            self.circle(cx + rm * math.cos(t), cy + rm * math.sin(t), width / 2, fill)
+
+    def hatch(self, x, y, w, h, r, color, gap=6, line=2.2, round_left=False):
+        """斜纹（超出上限的部分）"""
+        X, Y, W, H = self._p(x, y, w, h)
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        step, lw = self._p(gap)[0], self._p(line)[0]
+        for i in range(-H, W + H, step):
+            ld.line((i, H, i + H, 0), fill=_rgba(color), width=lw)
+        mask = Image.new("L", (W, H), 0)
+        md = ImageDraw.Draw(mask)
+        R = self._p(r)[0]
+        md.rounded_rectangle((0, 0, W - 1, H - 1), radius=R, fill=255)
+        if not round_left:
+            md.rectangle((0, 0, R, H), fill=255)
+        from PIL import ImageChops
+        layer.putalpha(ImageChops.multiply(layer.getchannel("A"), mask))
+        self.hi.alpha_composite(layer, (X, Y))
+
+    # ---- 文字（缩小之后再写） ----
+    def measure(self, text, kind, size):
+        return pil_font(kind, round(size * self.s)).getlength(text) / self.s
+
+    def text(self, x, y, text, kind, size, fill, anchor="ls"):
+        """anchor 用 PIL 的写法：ls = 左边、基线；rs = 右边、基线；mm = 正中"""
+        self.texts.append((x, y, text, kind, size, fill, anchor))
+        return self.measure(text, kind, size)
+
+    def fit(self, text, kind, size, width):
+        """太长就截短加"…" """
+        if self.measure(text, kind, size) <= width:
+            return text
+        while text and self.measure(text + "…", kind, size) > width:
+            text = text[:-1]
+        return text + "…"
+
+    def image(self, height=None):
+        h = height or self.h
+        hi = self.hi.crop((0, 0, self.hi.width, round(h * self.s * self.K)))
+        im = hi.resize((round(self.w * self.s), round(h * self.s)), Image.LANCZOS)
+        d = ImageDraw.Draw(im)
+        for x, y, text, kind, size, fill, anchor in self.texts:
+            d.text((x * self.s, y * self.s), text, font=pil_font(kind, round(size * self.s)), fill=_rgba(fill), anchor=anchor)
+        return im
