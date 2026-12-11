@@ -1,18 +1,21 @@
 """
 电脑使用记录器 (Windows)
 
-    pythonw tracker.py           后台记录（开机自动运行的就是这个）
+    pythonw tracker.py           后台记录，右下角托盘有图标（开机自动运行的就是这个）
     python tracker.py report     生成网页报告并打开
+    python tracker.py settings   打开设置窗口（托盘图标右键 → 设置 也行）
+    python tracker.py console    不要托盘图标，在命令行里记录
 
 每 5 秒记录一次当前前台窗口（程序名 + 窗口标题）。
 同时记下多少秒没碰键盘鼠标；生成报告时，一般窗口 2 分钟没操作算离开，
 not_away.txt 里的窗口（看视频、写作业）按那里写的分钟数算。
 数据保存在本文件夹的 data/tracker.db（SQLite 数据库）里，只存在你自己电脑上。
 以前的 CSV 记录会自动导入数据库，原文件移到 data/csv_backup/。
-reminders.txt 里写的网站 / 程序连着用太久，会弹 Windows 通知提醒。
+分类（学习 / 娱乐）、每天的目标、用太久提醒在设置窗口里改，存在 settings.json（见 settings.py）。
 
-配置文件（groups.txt、aliases.txt、not_away.txt、reminders.txt）不在仓库里，
-第一次用时把对应的 *.example.txt 复制一份、去掉 .example 再改。没有这些文件也能运行。
+高级规则文件（groups.txt、aliases.txt、not_away.txt）和 settings.json 不在仓库里（settings.json 第一次运行时自动生成），
+规则文件第一次用时把对应的 *.example.txt 复制一份、去掉 .example 再改。没有这些文件也能运行。
+需要的库：pip install -r requirements.txt
 """
 
 import csv
@@ -25,10 +28,14 @@ import shutil
 import subprocess
 import sqlite3
 import sys
+import threading
 import time
 import unicodedata
 import webbrowser
+from collections import Counter
 from datetime import datetime
+
+import settings as S
 
 INTERVAL = 5          # 每几秒记录一次
 IDLE_LIMIT = 120      # 多少秒没操作算离开（not_away.txt 里的窗口另算）
@@ -151,37 +158,72 @@ def list_days(db):
     return [d for (d,) in db.execute("SELECT DISTINCT day FROM records ORDER BY day")]
 
 
-def record():
-    # 只允许一个记录程序在跑，避免时间被重复计算
+def single_instance():
+    """只允许一个记录程序在跑，避免时间被重复计算"""
     global _mutex
     _mutex = kernel32.CreateMutexW(None, False, "ScreenTimeTracker_single_instance")
-    if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
-        print("已经有一个记录程序在运行了。")
-        return
+    return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
 
-    db = connect()
-    import_csvs(db)
-    reminder = Reminder()
-    print(f"开始记录，每 {INTERVAL} 秒一次。按 Ctrl+C 停止。")
-    while True:
-        try:
-            now = datetime.now()
-            # 不在这里判断是不是离开了：把窗口和"多少秒没操作"都记下来，生成报告时再按 not_away.txt 判断
-            idle = int(idle_seconds())
-            app, title, site = active_window()
-            t = now.hour * 3600 + now.minute * 60 + now.second
-            with db:
-                db.execute("INSERT OR IGNORE INTO records VALUES (?,?,?,?,?,?)",
-                           (now.strftime("%Y-%m-%d"), t, app, title, site, idle))
-            reminder.tick(app, title, site, idle)
-        except Exception:
-            pass  # 比如数据库暂时被占用，跳过这一次，别让程序崩掉
-        time.sleep(INTERVAL)
+
+def today_usage(db, day):
+    """今天每个分组用了多少秒（不算离开），算法和报告一样"""
+    groups = load_aliases(GROUP_FILE)
+    use = Counter()
+    for a, b, app, title, site in load_day(db, day, load_aliases(), load_not_away()):
+        if app != "idle":
+            use[group_of(app, title, site, groups)] += b - a
+    return use
+
+
+class Recorder:
+    """每 5 秒记一条；每分钟重新算一次今天的用量（给托盘显示和每天上限提醒用）"""
+
+    def __init__(self):
+        self.paused = False
+        self.stopped = threading.Event()
+        self.settings = S.Watcher()
+        self.today = Counter()         # 分组 -> 今天用了多少秒
+        self.on_update = lambda: None  # 托盘用：今天的用量更新后调用
+
+    def category_totals(self):
+        s, tot = self.settings.get(), Counter()
+        for g, sec in self.today.items():
+            tot[S.category(s, g)] += sec
+        return tot
+
+    def run(self):
+        db = connect()
+        import_csvs(db)
+        reminder = Reminder()
+        last_sum = 0
+        while not self.stopped.is_set():
+            try:
+                if not self.paused:
+                    self.tick(db, reminder)
+                if time.time() - last_sum >= 60:
+                    last_sum = time.time()
+                    self.today = today_usage(db, datetime.now().strftime("%Y-%m-%d"))
+                    self.on_update()
+            except Exception:
+                pass  # 比如数据库暂时被占用，跳过这一次，别让程序崩掉
+            self.stopped.wait(INTERVAL)
+
+    def tick(self, db, reminder):
+        now = datetime.now()
+        # 不在这里判断是不是离开了：把窗口和"多少秒没操作"都记下来，生成报告时再按 not_away.txt 判断
+        idle = int(idle_seconds())
+        app, title, site = active_window()
+        t = now.hour * 3600 + now.minute * 60 + now.second
+        with db:
+            db.execute("INSERT OR IGNORE INTO records VALUES (?,?,?,?,?,?)",
+                       (now.strftime("%Y-%m-%d"), t, app, title, site, idle))
+        if idle <= away_limit(app, title, site, load_not_away()):
+            reminder.tick(group_of(app, title, site, load_aliases(GROUP_FILE)), self.settings.get(),
+                          self.today, self.category_totals(), now.strftime("%Y-%m-%d"))
 
 
 # ---------------- 提醒 ----------------
 
-REMIND_FILE = os.path.join(HERE, "reminders.txt")
 BREAK = 5 * 60      # 离开这一项超过 5 分钟，下次重新计时
 REPEAT = 15 * 60    # 提醒过之后还在用，每 15 分钟再提醒一次
 
@@ -203,45 +245,54 @@ $x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>{esc(title)}</
                      creationflags=0x08000000)  # CREATE_NO_WINDOW
 
 
-REMIND_TEXT = {
-    "zh": ("{g} 已经连着用了 {m} 分钟", "站起来活动一下，或者换件事做吧。"),
-    "en": ("You've been on {g} for {m} minutes straight", "Time to stand up, stretch, or switch to something else."),
-}
-
-
-def remind_lang(rules):
-    """reminders.txt 里 `language => zh / en`；没写或写 auto 就跟 Windows 的显示语言"""
-    lang = dict(rules).get("language", "auto").lower()
-    if lang in REMIND_TEXT:
-        return lang
-    return "zh" if kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x04 else "en"   # 0x04 = 中文
-
-
 class Reminder:
-    """某一项（报告里的分组名，如 第五人格、bilibili）连着用超过 reminders.txt 写的分钟数就提醒。
-    中间切走不到 5 分钟不算断开。"""
+    """四种提醒（设置都在 settings.json）：
+    1. 某一项连着用太久（limits 的 continuous）。中间切走不到 5 分钟不算断开。
+    2. 某一项今天总共用太久（limits 的 daily），而且现在还在用。
+    3. 娱乐类今天总共用太久（goals.fun_max），而且现在还在玩。
+    4. 今天学习时间达到目标（goals.study_min），只提醒一次。
+    1~3 提醒过之后还在用，每 15 分钟再提醒一次。"""
 
     def __init__(self):
-        self.state = {}   # 分组 -> [开始时间, 最后一次在用的时间, 下次提醒的秒数]
+        self.runs = {}    # 分组 -> [开始时间, 最后一次在用的时间, 下次提醒的秒数]
+        self.day = None
+        self.next = {}    # 今天的提醒 -> 用到多少秒时再提醒（每天清空）
 
-    def tick(self, app, title, site, idle):
-        rules = load_aliases(REMIND_FILE)
-        limits = {k: float(v) * 60 for k, v in rules if v.replace(".", "", 1).isdigit()}
-        if not limits or idle > away_limit(app, title, site, load_not_away()):
-            return
-        g = group_of(app, title, site, load_aliases(GROUP_FILE))
-        limit = limits.get(g.lower())
-        if not limit:
-            return
-        now = time.time()
-        s = self.state.get(g)
-        if not s or now - s[1] > BREAK:
-            s = self.state[g] = [now, now, limit]
-        s[1] = now
-        if now - s[0] >= s[2]:
-            title, text = REMIND_TEXT[remind_lang(rules)]
-            notify(title.format(g=g, m=int((now - s[0]) // 60)), text)
-            s[2] += REPEAT
+    def tick(self, g, s, today, cats, day):
+        lang, now = S.language(s), time.time()
+
+        def say(kind, **kw):
+            notify(S.tr(lang, kind + "_title", **kw), S.tr(lang, kind + "_text", **kw))
+
+        if day != self.day:
+            self.day, self.next = day, {}
+        rule = next((r for r in s["limits"] if r.get("item", "").lower() == g.lower()), {})
+
+        # 1. 连着用
+        cont = float(rule.get("continuous") or 0) * 60
+        if cont:
+            r = self.runs.get(g)
+            if not r or now - r[1] > BREAK:
+                r = self.runs[g] = [now, now, cont]
+            r[1] = now
+            if now - r[0] >= r[2]:
+                say("cont", g=g, m=int((now - r[0]) // 60))
+                r[2] += REPEAT
+
+        # 2、3. 每天上限：超过了并且正在用才提醒
+        checks = [("daily", "item:" + g, today.get(g, 0), float(rule.get("daily") or 0) * 60)]
+        if S.category(s, g) == "fun":
+            checks.append(("fun", "fun", cats.get("fun", 0), float(s["goals"].get("fun_max") or 0) * 60))
+        for kind, key, used, limit in checks:
+            if limit and used >= self.next.get(key, limit):
+                say(kind, g=g, m=int(used // 60), limit=int(limit // 60))
+                self.next[key] = used + REPEAT
+
+        # 4. 学习目标完成
+        goal = float(s["goals"].get("study_min") or 0) * 60
+        if goal and cats.get("study", 0) >= goal and "study" not in self.next:
+            say("study", m=int(cats["study"] // 60), limit=int(goal // 60))
+            self.next["study"] = True
 
 
 # ---------------- 报告 ----------------
@@ -391,17 +442,46 @@ def report():
     html = html.replace("/*__DATA__*/{}", payload)
     names = json.dumps(app_names(groups), ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("/*__NAMES__*/{}", names)
+    st = S.load()
+    cfg = json.dumps({k: st[k] for k in ("categories", "goals", "limits")}, ensure_ascii=False)
+    html = html.replace("/*__SETTINGS__*/{}", cfg.replace("</", "<\\/"))
     out = os.path.join(HERE, "report.html")
     with open(out, "w", encoding="utf-8") as f:
         f.write(html)
     webbrowser.open("file:///" + out.replace("\\", "/"))
 
 
-if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "report":
-        report()
-    else:
+def open_settings():
+    """在另一个进程里开设置窗口（tkinter 和托盘不能挤在同一个线程里）"""
+    exe = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    subprocess.Popen([exe if os.path.exists(exe) else sys.executable, os.path.abspath(__file__), "settings"])
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "report":
+        return report()
+    if cmd == "settings":
+        import settings_gui
+        return settings_gui.main()
+    if not single_instance():
+        print("已经有一个记录程序在运行了。")
+        return
+    rec = Recorder()
+    if cmd != "console":
         try:
-            record()
-        except KeyboardInterrupt:
-            print("\n已停止。")
+            import tray
+        except ImportError:   # 没装 pystray 就不显示托盘图标，照样记录
+            tray = None
+        if tray:
+            threading.Thread(target=rec.run, daemon=True).start()
+            return tray.run(rec)
+    print(f"开始记录，每 {INTERVAL} 秒一次。按 Ctrl+C 停止。")
+    try:
+        rec.run()
+    except KeyboardInterrupt:
+        print("\n已停止。")
+
+
+if __name__ == "__main__":
+    main()

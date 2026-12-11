@@ -123,6 +123,16 @@
   .focus-nums .k { color: var(--muted); font-size: 13px; }
   .note { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
   .grid-table tr.head-row td { font-weight: 600; }
+  .catbar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; background: var(--bg); }
+  .catbar div { height: 100%; }
+  .goal-row { display: grid; grid-template-columns: minmax(0, 200px) 1fr auto; align-items: center; gap: 10px; margin: 10px 0; }
+  .goal-row .num { white-space: nowrap; }
+  .goal-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .track { height: 12px; border-radius: 4px; background: var(--bg); overflow: hidden; }
+  .track div { height: 100%; border-radius: 4px; }
+  .goal-row .num.ok { color: var(--c6); font-weight: 600; }
+  .goal-row .num.over { color: var(--c8); font-weight: 600; }
+  .stack { display: flex; height: 12px; border-radius: 4px; overflow: hidden; }
   .cmp-sep { margin-top: 40px; border-top: 1px dashed var(--line); padding-top: 4px; }
 </style>
 </head>
@@ -144,6 +154,13 @@
   </header>
 
   <div class="stats" id="stats"></div>
+
+  <section class="card">
+    <h2 data-i18n="goalsH">分类和目标</h2>
+    <div class="catbar" id="catBar"></div>
+    <div class="legend" id="catLegend"></div>
+    <div id="goals"></div>
+  </section>
 
   <section class="card">
     <h2 data-i18n="focus">专注度</h2>
@@ -204,6 +221,10 @@
 <script>
 const DATA = /*__DATA__*/{};
 const NAMES = /*__NAMES__*/{};
+// 托盘图标 → 设置 里的分类、目标、提醒（settings.json）
+const SET = Object.assign({ categories: {}, goals: {}, limits: [] }, /*__SETTINGS__*/{});
+const catOf = g => ({ study: "study", fun: "fun" })[SET.categories[g]] || "other";
+const CAT_COLOR = { study: "var(--c3)", fun: "var(--c2)", other: "var(--other)" };
 // ===== 中文 / English：右上角按钮或按 L 键切换，记住上次的选择 =====
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const I18N = {
@@ -219,6 +240,10 @@ const I18N = {
     tableH: "用得最多的几项，每天各用多少分钟（颜色越深用得越多）",
     trendSec: "每周趋势", trendH: "每周平均每天多少分钟（只算有记录的天；颜色按每一行自己比较）",
     trendNote: "最右边一周如果还没过完，平均数会跟着变。",
+    goalsH: "分类和目标", study: "学习", fun: "娱乐", other: "其他", studyFocus: "学习时的专注度",
+    goalStudy: m => `学习至少 ${m}`, goalFun: m => `娱乐最多 ${m}`, goalItem: (g, m) => `${g} 最多 ${m}`,
+    noCats: "还没有给网站 / 程序分类：点右下角托盘图标 → 设置 → 分类。",
+    noGoals: "还没设每天的目标：右下角托盘图标 → 设置 → 目标。",
     hm: (h, m) => `${h}小时${m}分`, min: m => `${m}分钟`,
     month: (y, m) => `${y}年${m + 1}月`, wdMon: "一二三四五六日".split(""), wdSun: "日一二三四五六".split(""),
     long: (d, w) => `${+d.slice(5, 7)}月${+d.slice(8)}日 周${w}`, todaySuffix: "（今天）", today: "今天",
@@ -246,6 +271,10 @@ const I18N = {
     tableH: "Top items, minutes per day (darker = more)",
     trendSec: "Weekly trends", trendH: "Average minutes per day, by week (days with records only; colours compare within each row)",
     trendNote: "If the last week isn't over yet, its averages will still change.",
+    goalsH: "Categories & goals", study: "Study", fun: "Fun", other: "Other", studyFocus: "Focus while studying",
+    goalStudy: m => `Study at least ${m}`, goalFun: m => `Fun at most ${m}`, goalItem: (g, m) => `${g} at most ${m}`,
+    noCats: "No categories yet: tray icon (bottom right) → Settings → Categories.",
+    noGoals: "No daily goals yet: tray icon (bottom right) → Settings → Goals.",
     hm: (h, m) => `${h}h ${m}m`, min: m => `${m} min`,
     month: (y, m) => `${MONTHS[m]} ${y}`, wdMon: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
     wdSun: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
@@ -416,6 +445,41 @@ function render(day) {
   renderTitles();
   renderPie(byGroup, active);
   renderFocus(day, start, span);
+  renderGoals(day);
+}
+
+// 分类和目标：上面一条按学习 / 娱乐 / 其他分色，下面每个目标一根进度条
+function renderGoals(day) {
+  const c = catTotals(day), all = c.study + c.fun + c.other;
+  $("catBar").replaceChildren(...["study", "fun", "other"].filter(k => c[k]).map(k => {
+    const d = el("div");
+    d.style.width = (c[k] / all * 100) + "%"; d.style.background = CAT_COLOR[k];
+    d.onmousemove = e => showTip(e, `${t(k)}  ${fmt(c[k])} (${Math.round(c[k] / all * 100)}%)`);
+    d.onmouseleave = () => tip.style.display = "none";
+    return d;
+  }));
+  $("catLegend").replaceChildren(...["study", "fun", "other"].map(k => {
+    const i = el("i"); i.style.background = CAT_COLOR[k];
+    return el("span", {}, [i, `${t(k)} ${fmt(c[k])}`]);
+  }));
+  const rows = [], mins = m => fmt(m * 60), use = perDay[day] || {};
+  const row = (name, used, goal, isMin) => {
+    const done = isMin ? used >= goal : used <= goal, k = Math.min(used / goal, 1);
+    const bar = el("div"); bar.style.width = (k * 100) + "%";
+    bar.style.background = isMin ? (done ? "var(--c6)" : "var(--c3)") : (done ? "var(--c2)" : "var(--c8)");
+    rows.push(el("div", { className: "goal-row" }, [el("div", { className: "name", textContent: name, title: name }),
+      el("div", { className: "track" }, [bar]),
+      el("div", { className: "num " + (done ? (isMin ? "ok" : "") : (isMin ? "" : "over")),
+        textContent: `${fmt(used)} / ${fmt(goal)}${done && isMin ? " ✓" : ""}` })]));
+  };
+  const g = SET.goals || {};
+  if (g.study_min > 0) row(t("goalStudy", mins(g.study_min)), c.study, g.study_min * 60, true);
+  if (g.fun_max > 0) row(t("goalFun", mins(g.fun_max)), c.fun, g.fun_max * 60, false);
+  for (const l of SET.limits || []) if (l.daily > 0) row(t("goalItem", gname(l.item), mins(l.daily)), use[l.item] || 0, l.daily * 60, false);
+  const hints = [];
+  if (!Object.keys(SET.categories).length) hints.push(t("noCats"));
+  if (!rows.length) hints.push(t("noGoals"));
+  $("goals").replaceChildren(...rows, ...hints.map(h => el("p", { className: "note", textContent: h })));
 }
 
 function renderFocus(day, start, span) {
@@ -426,6 +490,7 @@ function renderFocus(day, start, span) {
     [L ? fmt(L.b - L.a) : "-", L ? t("longestAt", gname(L.g), clock(L.a)) : t("longest")],
     [t("times", f.deep.length), t("deep")],
     [f.active ? t("times", Math.round(f.perHour)) : "-", t("perHour")],
+    [f.studyAct ? Math.round(f.studyScore * 100) + "%" : "-", t("studyFocus")],
   ].map(([v, k]) => el("div", {}, [el("div", { className: "v", textContent: v }), el("div", { className: "k", textContent: k })])));
   $("focusLine").replaceChildren(...f.runs.map(r => {
     const d = el("div"), long = r.b - r.a >= FOCUS_MIN;
@@ -515,11 +580,18 @@ function focusOf(d) {
   const active = runs.reduce((s, r) => s + r.act, 0);
   const deep = runs.filter(r => r.b - r.a >= FOCUS_MIN);
   const longest = runs.reduce((m, r) => (!m || r.b - r.a > m.b - m.a) ? r : m, null);
+  const study = runs.filter(r => catOf(r.g) === "study"), studyAct = study.reduce((s, r) => s + r.act, 0);
   return focusCache[d] = {
-    runs, deep, longest, active,
+    runs, deep, longest, active, studyAct,
+    studyScore: studyAct ? study.filter(r => r.b - r.a >= FOCUS_MIN).reduce((s, r) => s + r.act, 0) / studyAct : 0,
     score: active ? deep.reduce((s, r) => s + r.act, 0) / active : 0,
     perHour: active ? runs.length / (active / 3600) : 0,
   };
+}
+function catTotals(d) {
+  const c = { study: 0, fun: 0, other: 0 };
+  for (const [g, v] of Object.entries(perDay[d] || {})) c[catOf(g)] += v;
+  return c;
 }
 const dayTotal = d => d in perDay ? Object.values(perDay[d]).reduce((x, y) => x + y, 0) : 0;
 
@@ -541,9 +613,13 @@ function renderDayBars(week) {
   const max = Math.max(...week.map(dayTotal), 1);
   $("dayBars").replaceChildren(...week.map(d => {
     const has = d in DATA, sel = d === selectedDay;
-    const bar = el("div", { className: "bar" });
+    const c = catTotals(d), bar = el("div", { className: "stack" }, ["study", "fun", "other"].map(k => {
+      const s = el("div"); s.style.width = (c[k] / (dayTotal(d) || 1) * 100) + "%"; s.style.background = CAT_COLOR[k];
+      return s;
+    }));
     bar.style.width = (dayTotal(d) / max * 100) + "%";
-    bar.style.background = sel ? "var(--c1)" : "color-mix(in srgb, var(--c1) 35%, transparent)";
+    bar.style.opacity = sel ? 1 : .45;
+    bar.title = ["study", "fun", "other"].map(k => `${t(k)} ${fmt(c[k])}`).join("  ");
     const row = el("div", { className: "row" + (has ? " pick" : " none") + (sel ? " on" : "") }, [
       el("div", { className: "name", textContent: dayLabel(d) }), el("div", {}, [bar]),
       el("div", { className: "num", textContent: has ? fmt(dayTotal(d)) : t("noRecord") })]);
@@ -569,6 +645,16 @@ function renderTable(week) {
       if (k > 0.5) td.style.color = "#fff";
       return td;
     })]));
+  const catRows = ["study", "fun"].map(k => {
+    const vals = week.map(d => d in DATA ? catTotals(d)[k] : null), mx = Math.max(...vals, 1);
+    return el("tr", { className: "head-row" }, [el("td", { className: "name", textContent: t(k) }), ...vals.map(v => {
+      const td = el("td", { className: "cell", textContent: v === null ? "–" : Math.round(v / 60) });
+      if (v) td.style.background = `color-mix(in srgb, ${CAT_COLOR[k]} ${Math.round(v / mx * 70)}%, transparent)`;
+      if (v / mx > 0.6) td.style.color = "#fff";
+      return td;
+    })]);
+  });
+  rows.unshift(...catRows);
   const total = el("tr", { className: "sum" }, [el("td", { className: "name", textContent: t("total") }),
     ...week.map(d => el("td", { className: "cell", textContent: d in DATA ? Math.round(dayTotal(d) / 60) : "–" }))]);
   $("table").replaceChildren(el("table", { className: "grid-table" }, [head, ...rows, total]));
@@ -582,6 +668,9 @@ function renderTrend() {
   const items = Object.entries(grand).sort((x, y) => y[1] - x[1]).slice(0, 10).map(([g]) => g);
   const rows = [
     [t("active"), w => avg(w, dayTotal) / 60, v => Math.round(v), true],
+    [t("study"), w => avg(w, d => catTotals(d).study) / 60, v => Math.round(v), true],
+    [t("fun"), w => avg(w, d => catTotals(d).fun) / 60, v => Math.round(v), true],
+    [t("studyFocus"), w => avg(w, d => focusOf(d).studyScore) * 100, v => Math.round(v) + "%", true],
     [t("focus"), w => avg(w, d => focusOf(d).score) * 100, v => Math.round(v) + "%", true],
     [t("switches"), w => avg(w, d => focusOf(d).perHour), v => Math.round(v), true],
     ...items.map(g => [gname(g), w => avg(w, d => (perDay[d] || {})[g] || 0) / 60, v => Math.round(v) || "–", false]),

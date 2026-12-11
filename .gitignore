@@ -6,3 +6,6 @@ aliases.txt
 groups.txt
 not_away.txt
 reminders.txt
+settings.json
+settings.json.tmp
+reminders.old.txt
