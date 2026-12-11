@@ -203,6 +203,20 @@ $x.LoadXml('<toast><visual><binding template="ToastGeneric"><text>{esc(title)}</
                      creationflags=0x08000000)  # CREATE_NO_WINDOW
 
 
+REMIND_TEXT = {
+    "zh": ("{g} 已经连着用了 {m} 分钟", "站起来活动一下，或者换件事做吧。"),
+    "en": ("You've been on {g} for {m} minutes straight", "Time to stand up, stretch, or switch to something else."),
+}
+
+
+def remind_lang(rules):
+    """reminders.txt 里 `language => zh / en`；没写或写 auto 就跟 Windows 的显示语言"""
+    lang = dict(rules).get("language", "auto").lower()
+    if lang in REMIND_TEXT:
+        return lang
+    return "zh" if kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x04 else "en"   # 0x04 = 中文
+
+
 class Reminder:
     """某一项（报告里的分组名，如 第五人格、bilibili）连着用超过 reminders.txt 写的分钟数就提醒。
     中间切走不到 5 分钟不算断开。"""
@@ -211,7 +225,8 @@ class Reminder:
         self.state = {}   # 分组 -> [开始时间, 最后一次在用的时间, 下次提醒的秒数]
 
     def tick(self, app, title, site, idle):
-        limits = {k: float(v) * 60 for k, v in load_aliases(REMIND_FILE) if v.replace(".", "", 1).isdigit()}
+        rules = load_aliases(REMIND_FILE)
+        limits = {k: float(v) * 60 for k, v in rules if v.replace(".", "", 1).isdigit()}
         if not limits or idle > away_limit(app, title, site, load_not_away()):
             return
         g = group_of(app, title, site, load_aliases(GROUP_FILE))
@@ -224,7 +239,8 @@ class Reminder:
             s = self.state[g] = [now, now, limit]
         s[1] = now
         if now - s[0] >= s[2]:
-            notify(f"{g} 已经连着用了 {int((now - s[0]) // 60)} 分钟", "站起来活动一下，或者换件事做吧。")
+            title, text = REMIND_TEXT[remind_lang(rules)]
+            notify(title.format(g=g, m=int((now - s[0]) // 60)), text)
             s[2] += REPEAT
 
 
