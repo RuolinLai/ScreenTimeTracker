@@ -106,6 +106,10 @@ TEXT = {
     "zh": {
         "today": "今天：在用 {total}（学习 {study}，娱乐 {fun}）",
         "paused_tip": "已暂停记录",
+        "app": "屏幕时间", "today_label": "今天在用", "recording": "记录中", "paused": "已暂停",
+        "top_today": "今天用得最多", "nothing_today": "今天还没有记录", "study": "学习", "fun": "娱乐", "other": "其他",
+        "goal_of": "{used} / {goal}", "date": "{m}月{d}日 {w}", "weekdays": "周一 周二 周三 周四 周五 周六 周日",
+        "btn_settings": "设置", "btn_pause": "暂停", "btn_resume": "继续", "btn_quit": "退出",
         "open_report": "打开报告", "settings": "设置…", "pause": "暂停记录", "resume": "继续记录", "quit": "退出",
         "cont_title": "{g} 已经连着用了 {m} 分钟", "cont_text": "站起来活动一下，或者换件事做吧。",
         "daily_title": "{g} 今天已经用了 {m} 分钟", "daily_text": "超过你给自己定的每天 {limit} 分钟了。",
@@ -131,6 +135,10 @@ TEXT = {
     "en": {
         "today": "Today: {total} active (study {study}, fun {fun})",
         "paused_tip": "Recording paused",
+        "app": "Screen Time", "today_label": "Active today", "recording": "Recording", "paused": "Paused",
+        "top_today": "Most used today", "nothing_today": "Nothing recorded yet today", "study": "Study", "fun": "Fun",
+        "other": "Other", "goal_of": "{used} / {goal}", "date": "{w}, {mon} {d}", "weekdays": "Mon Tue Wed Thu Fri Sat Sun",
+        "btn_settings": "Settings", "btn_pause": "Pause", "btn_resume": "Resume", "btn_quit": "Quit",
         "open_report": "Open report", "settings": "Settings…", "pause": "Pause recording", "resume": "Resume recording",
         "quit": "Quit",
         "cont_title": "You've been on {g} for {m} minutes straight",
