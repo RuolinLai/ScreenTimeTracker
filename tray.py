@@ -227,14 +227,28 @@ class Panel:
         P.text(pad + 4, y + 22, tt("date", m=now.month, d=now.day, w=wd, mon=now.strftime("%b")) + now.strftime("  %H:%M"),
                "text", 11.5, B["muted"])
 
-        # 今天实际在用：大数字 + 学习 / 娱乐 / 其他 分段条
+        # 今天实际在用：大数字 + 按分类的分段条，图例太长就换行
         y += 38
         iw = W - 2 * pad
-        P.rect(pad, y, iw, 124, 18, "#121217", outline="#222229")
+        keys = S.cat_ids(s) + ["other"]
+        name = lambda c: S.cat_name(s, c, lang)
+        color = lambda c: S.cat_color(s, c)
+        bx, bw = pad + 16, iw - 32
+        legend, lx, ly = [], 0, 0
+        for c in keys:
+            if c == "other" or cats[c] or c in S.pinned(s, cats):
+                label = f"{name(c)} {short(cats[c])}"
+                w_ = 14 + P.measure(label, "text", 11.5)
+                if lx and lx + w_ > bw:
+                    lx, ly = 0, ly + 20
+                legend.append((lx, ly, c, label))
+                lx += w_ + 14
+        hh = 124 + ly
+        P.rect(pad, y, iw, hh, 18, "#121217", outline="#222229")
         P.text(pad + 16, y + 26, tt("active_today"), "text", 11.5, B["muted"])
         big(pad + 16, y + 70, total, B["text"], 40)
-        bx, by, bw = pad + 16, y + 84, iw - 32
-        parts = [(cats[k], B[k]) for k in ("study", "fun", "other") if cats[k]]
+        by = y + 84
+        parts = [(cats[c], color(c)) for c in keys if cats[c]]
         if parts:
             xx = bx
             for i, (v, c) in enumerate(parts):
@@ -243,24 +257,24 @@ class Panel:
                 xx += ww + 3
         else:
             P.rect(bx, by, bw, 8, 3, B["track"])
-        lx = bx
-        for k in ("study", "fun", "other"):
-            P.rect(lx, by + 18, 8, 8, 2, B[k])
-            lx += 14 + P.text(lx + 14, by + 26, f"{tt(k)} {short(cats[k])}", "text", 11.5, B["soft"]) + 14
+        for lx, ly, c, label in legend:
+            P.rect(bx + lx, by + 18 + ly, 8, 8, 2, color(c))
+            P.text(bx + lx + 14, by + 26 + ly, label, "text", 11.5, B["soft"])
 
-        # 学习 / 娱乐：彩色大块
-        y += 124 + 10
+        # 上面两个彩色大块：设置里选的两个分类（没选就用今天用得最多的）
+        y += hh + 10
         tw_, th = (iw - 10) / 2, 112
-        goals = s.get("goals", {})
-        for col, k in enumerate(("study", "fun")):
+        for col, k in enumerate(S.pinned(s, cats)):
+            cdef = S.cat_def(s, k)
             x0 = pad + col * (tw_ + 10)
-            P.rect(x0, y, tw_, th, 18, B[k])
-            ink, dim = B["ink"], U.mix(B[k], B["ink"], .7)
-            P.text(x0 + 14, y + 24, tt(k), "bold", 12, dim)
+            P.rect(x0, y, tw_, th, 18, color(k))
+            ink, dim = B["ink"], U.mix(color(k), B["ink"], .7)
+            P.text(x0 + 14, y + 24, P.fit(name(k), "bold", 12, tw_ * .45), "bold", 12, dim)
             used = cats[k]
-            goal = (goals.get("study_min" if k == "study" else "fun_max") or 0) * 60
+            kind = cdef.get("goal", "none")
+            goal = (cdef.get("minutes") or 0) * 60 if kind != "none" else 0
             big(x0 + 14, y + 62, used, ink, 30)
-            track = U.mix(B[k], B["ink"], .16)
+            track = U.mix(color(k), B["ink"], .16)
             if not goal:
                 P.text(x0 + tw_ - 14, y + 24, tt("no_goal"), "bold", 11, dim, "rs")
                 p = used / total if total else 0
@@ -268,8 +282,8 @@ class Panel:
                 if p:
                     P.rect(x0 + 14, y + th - 36, max((tw_ - 28) * p, 7), 7, 3.5, ink)
                 P.text(x0 + 14, y + th - 12, tt("share", p=round(p * 100)), "bold", 11, dim)
-            elif k == "study":
-                # 半圆仪表：离目标还差多少
+            elif kind == "min":
+                # 每天至少：半圆仪表，离目标还差多少
                 P.text(x0 + tw_ - 14, y + 24, tt("goal_short", t=short(goal)), "bold", 11, dim, "rs")
                 gx, gy, gr = x0 + tw_ - 14 - 34, y + th - 18, 34
                 P.arc(gx, gy, gr, 9, 180, 360, track)
@@ -280,7 +294,7 @@ class Panel:
                 P.text(x0 + 14, y + th - 12, tt("reached") if used >= goal else tt("left", t=short(goal - used)),
                        "bold", 11, dim)
             else:
-                # 横条 + 上限刻度线，超出的部分画斜纹
+                # 每天最多：横条 + 上限刻度线，超出的部分画斜纹
                 over = used > goal
                 P.text(x0 + tw_ - 14, y + 24, tt("over" if over else "remain", t=short(abs(used - goal))), "bold", 11, dim, "rs")
                 lx, ly, lw, lh = x0 + 14, y + th - 24, tw_ - 28, 12
@@ -337,7 +351,7 @@ class Panel:
             tmw = P.text(x0 + tw_ - 14, ry, tm, "num2", 11, B["muted"], "rs")
             P.text(x0 + 14, ry, P.fit(g, "text", 11.5, tw_ - 34 - tmw), "text", 11.5, B["text"])
             P.rect(x0 + 14, ry + 5, tw_ - 28, 4, 2, B["track"])
-            P.rect(x0 + 14, ry + 5, max((tw_ - 28) * sec / mx_, 4), 4, 2, B[S.category(s, g)])
+            P.rect(x0 + 14, ry + 5, max((tw_ - 28) * sec / mx_, 4), 4, 2, S.cat_color(s, S.category(s, g)))
 
         # 胶囊按钮：打开报告（主色，占满剩下的宽度）+ 设置 / 暂停 / 退出
         y += th2 + 14
@@ -380,10 +394,12 @@ def run(rec):
     def summary():
         if rec.paused:
             return S.tr(S.language(rec.settings.get()), "paused_tip")
-        c = rec.category_totals()
-        lang = S.language(rec.settings.get())
+        c, s = rec.category_totals(), rec.settings.get()
+        lang = S.language(s)
         fm = lambda sec: U.fmt_minutes(sec, lang)
-        return S.tr(lang, "today", total=fm(sum(c.values())), study=fm(c["study"]), fun=fm(c["fun"]))
+        sep = "，" if lang == "zh" else ", "
+        parts = sep.join(f"{S.cat_name(s, k, lang)} {fm(c[k])}" for k in S.pinned(s, c))
+        return S.tr(lang, "today", total=fm(sum(c.values())), cats=parts)
 
     def refresh():
         icon.title = summary()[:127]   # Windows 的提示文字最长 127 个字

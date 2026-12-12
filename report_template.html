@@ -12,7 +12,9 @@
     --text: #f4f4f6; --muted: #8b8b93; --soft: #c9c9cf; --ink: #0b0b0e;
     --study: #5fe0c8; --fun: #ff6b8b; --focus: #b4a6ff; --gold: #f2c46d; --other: #62626b; --idle: #26262b;
     --seq: #6f5fe6;
-    --c1:#338ced; --c2:#e76624; --c3:#00a888; --c4:#d28e05; --c5:#e24d8b; --c6:#0aac23; --c7:#9887ef; --c8:#eb6263;
+    /* 时间轴、时间去向按程序上色：用得最多的 6 个程序各一种颜色，其余的是灰色"其他"
+       前四种和分类一样（青绿、玫红、蓝、金黄），再加浅紫、咖啡色 */
+    --c1:#5fe0c8; --c2:#ff6b8b; --c3:#6aa8ff; --c4:#f2c46d; --c5:#c3b5ff; --c6:#8f6648;
     --radius: 30px; --radius-tile: 20px;
     --ease: cubic-bezier(.2, .8, .2, 1);
     --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
@@ -71,6 +73,8 @@
   .facts { display: grid; gap: 7px; margin-top: 16px; font-size: 13px; }
   .facts div { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); }
   .facts b { color: var(--text); font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .facts b.over { color: var(--fun); }
+  .facts .fk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
   .tile { border-radius: var(--radius-tile); padding: 14px 16px; min-height: 132px; min-width: 0; position: relative; }
   .tile .h { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; }
@@ -138,6 +142,27 @@
 
   /* ===== 两列：时间去向 + 具体在看 ===== */
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .col-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .col-left .board { margin: 0; }
+  .two > .board { margin: 0; }
+  .two { margin-bottom: 16px; }
+  /* 有单项上限时：右边"具体在看"和左边两块一样高，列表在里面滚动 */
+  .two.has-limits { align-items: stretch; }
+  .two.has-limits .titles { display: flex; flex-direction: column; }
+  .two.has-limits .titles-box { position: relative; flex: 1; min-height: 240px; }
+  .two.has-limits .titles ul { position: absolute; inset: 0; max-height: none; }
+  .limits { display: grid; gap: 4px; }
+  .limits .lr { display: grid; grid-template-columns: minmax(0, 1fr) 110px 92px; gap: 12px; align-items: center;
+                padding: 8px 10px; border-radius: 10px; font-size: 13.5px; }
+  .limits .lr:nth-child(odd) { background: #141417; }
+  .limits .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .limits .n small { display: block; color: var(--muted); font-size: 11.5px; }
+  .limits .track { height: 6px; border-radius: 3px; background: #2a2a2f; overflow: hidden; }
+  .limits .track div { height: 100%; border-radius: 3px; background: var(--soft); }
+  .limits .v { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+  .limits .v b { color: var(--text); }
+  .limits .over .track div { background: var(--fun); }
+  .limits .over .v b { color: var(--fun); }
   .pie-wrap { display: flex; align-items: center; gap: 22px; }
   .pie-wrap svg { width: 170px; height: 170px; display: block; flex: none; }
   .pie-wrap path { transition: opacity .2s; }
@@ -257,12 +282,11 @@
         </div>
         <div class="facts" id="facts"></div>
       </div>
-      <div class="tile solid" style="--c:var(--study)" id="tStudy"></div>
-      <div class="tile solid" style="--c:var(--fun)" id="tFun"></div>
+      <div class="tile solid" id="tA"></div>
+      <div class="tile solid" id="tB"></div>
       <div class="tile dark" id="tFocus"></div>
       <div class="tile dark" id="tTop"></div>
     </div>
-    <div class="items" id="items"></div>
     <p class="note" id="hint" hidden></p>
   </section>
 
@@ -277,15 +301,21 @@
   </section>
 
   <!-- 3. 时间去向 + 具体在看 -->
-  <div class="two">
-    <section class="board">
-      <div class="board-head"><h2 style="--c:var(--focus)" data-i18n-html="pieH"></h2><span class="muted" data-i18n="pieSub"></span></div>
-      <div class="pie-wrap"><div id="pie"></div><ul class="pie-list" id="pieList"></ul></div>
-    </section>
+  <div class="two" id="two">
+    <div class="col-left">
+      <section class="board">
+        <div class="board-head"><h2 style="--c:var(--focus)" data-i18n-html="pieH"></h2><span class="muted" data-i18n="pieSub"></span></div>
+        <div class="pie-wrap"><div id="pie"></div><ul class="pie-list" id="pieList"></ul></div>
+      </section>
+      <section class="board" id="limitsBoard" hidden>
+        <div class="board-head"><h2 style="--c:var(--gold)" data-i18n-html="limitsH"></h2><span class="muted" data-i18n="limitsSub"></span></div>
+        <div class="limits" id="limits"></div>
+      </section>
+    </div>
     <section class="board titles">
       <div class="board-head"><h2 style="--c:var(--fun)" data-i18n-html="titlesH"></h2>
         <span class="seg-sw"><button id="mMerge" class="on" data-i18n="merge"></button><button id="mDetail" data-i18n="detail"></button></span></div>
-      <ul id="titles"></ul>
+      <div class="titles-box"><ul id="titles"></ul></div>
     </section>
   </div>
 
@@ -314,9 +344,29 @@
 const DATA = /*__DATA__*/{};
 const NAMES = /*__NAMES__*/{};
 // 托盘图标 → 设置 里的分类、目标、提醒（settings.json）
-const SET = Object.assign({ categories: {}, goals: {}, limits: [] }, /*__SETTINGS__*/{});
-const catOf = g => ({ study: "study", fun: "fun" })[SET.categories[g]] || "other";
-const CAT_COLOR = { study: "var(--study)", fun: "var(--fun)", other: "var(--other)", idle: "var(--idle)" };
+const SET = Object.assign({ cats: [], pinned: [], categories: {}, limits: [] }, /*__SETTINGS__*/{});
+// 旧版设置（只有学习 / 娱乐，目标写在 goals 里）：换成默认的四个分类，旧目标照样算
+if (!SET.cats.length) {
+  const old = SET.goals || {};
+  SET.cats = [["study", "#5fe0c8", "min", old.study_min], ["work", "#6aa8ff", "none", 0],
+              ["fun", "#ff6b8b", "max", old.fun_max], ["social", "#f2c46d", "none", 0]]
+    .map(([id, color, goal, minutes]) => ({ id, name: "", color, goal, minutes: +minutes || 0 }));
+  if (!SET.pinned.length) SET.pinned = ["study", "fun"];
+}
+// 分类可以自己增删改（托盘图标 → 设置 → 分类和目标）；没归类的都算 other
+const CAT_IDS = SET.cats.map(c => c.id), KEYS = [...CAT_IDS, "other"];
+const catOf = g => CAT_IDS.includes(SET.categories[g]) ? SET.categories[g] : "other";
+const CAT_COLOR = Object.fromEntries([...SET.cats.map(c => [c.id, c.color]), ["other", "var(--other)"], ["idle", "var(--idle)"]]);
+const DEF_NAMES = { zh: { study: "学习", work: "工作", fun: "娱乐", social: "社交", other: "其他" },
+                    en: { study: "Study", work: "Work", fun: "Fun", social: "Social", other: "Other" } };
+const catDef = id => SET.cats.find(c => c.id === id) || { goal: "none", minutes: 0 };
+const catName = id => catDef(id).name || DEF_NAMES[lang][id] || id;
+const goalOf = id => { const c = catDef(id); return c.goal !== "none" && c.minutes > 0 ? c : null; };
+// 上面两个彩色大块：设置里选的分类，不够两个就用那天用得最多的补上
+const pinnedCats = tot => { const ids = (SET.pinned || []).filter(p => CAT_IDS.includes(p)).slice(0, 2);
+  return [...ids, ...CAT_IDS.filter(c => !ids.includes(c)).sort((a, b) => (tot[b] || 0) - (tot[a] || 0))].slice(0, 2); };
+// "学习时的专注度"：算第一个设了"每天至少"目标的分类（没有就不算）
+const FOCUS_CAT = (SET.cats.find(c => c.goal === "min") || {}).id;
 // ===== 中文 / English：右上角按钮或按 L 键切换，记住上次的选择 =====
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const I18N = {
@@ -332,12 +382,12 @@ const I18N = {
     tableH: "用得最多的几项，每天各用多少分钟（颜色越深用得越多）",
     trendSec: "每周<em>趋势</em>", trendH: "每周平均每天（只算有记录的天；颜色按每一行自己比较）",
     trendNote: "最右边一周如果还没过完，平均数会跟着变。",
-    study: "学习", fun: "娱乐", other: "其他", studyFocus: "学习时的专注度",
+    other: "其他", catFocus: n => `${n}时的专注度`, dailyAvg: n => `${n} · 日均`,
     goal: m => `目标 ${m}`, limit: m => `上限 ${m}`, left: m => `还差 ${m}`, reached: "目标达成 ✓",
     over: m => `超了 ${m}`, remain: m => `还剩 ${m}`, noGoal: "没设目标", share: p => `占今天 ${p}%`,
-    goalItem: (g, m) => `${g} 最多 ${m}`, topH: "用得最多", top3: "前三名",
+    limitsH: "单项<em>上限</em>", limitsSub: "设置 → 提醒", contMax: m => `连着最多 ${m}`, noDaily: "每天不限", topH: "用得最多", top3: "前三名",
     noCats: "还没有给网站 / 程序分类：点右下角托盘图标 → 设置 → 分类。",
-    noGoals: "还没设每天的目标：托盘图标 → 设置 → 目标。",
+    noGoals: "还没设每天的目标：托盘图标 → 设置 → 分类和目标。",
     unitMin: "分钟", hm: (h, m) => `${h}小时${m}分`, min: m => `${m}分钟`, hmShort: (h, m) => `${h}h${m}m`, mShort: m => `${m}m`,
     month: (y, m) => `${y}年${m + 1}月`, wdMon: "一二三四五六日".split(""), wdSun: "日一二三四五六".split(""),
     long: (d, w) => `${+d.slice(5, 7)}月${+d.slice(8)}日 周${w}`, todaySuffix: "（今天）", today: "今天",
@@ -348,10 +398,9 @@ const I18N = {
     longest: m => `最长 ${m}`, longestAt: (g, c) => `最长一次：${g}，${c} 开始`, times: n => `${n} 次`,
     perHour: "每小时切换", cont: t => `连续 ${t}`,
     weekCmp: r => `一周<em>对比</em> <span class="muted">${r}</span>`, noRecord: "没有记录", noWeek: "这周没有记录。",
-    funOver: "娱乐超了", studyOk: "✓ 学习达标", funOk: "✓ 没超",
+    catOver: n => `${n}超了`, goalsMet: "✓ 目标达成", withinLimit: "✓ 没超",
     cellTip: (d, g, t) => `${d}  ${g}：${t}`, total: "合计（全部）",
     switches: "每小时切换", weekOf: s => `${s} 起`, daysRec: n => `有记录 ${n} 天`,
-    studyAvg: "学习 · 日均", funAvg: "娱乐 · 日均",
     nItems: n => `${n} 个页面/窗口`, untitled: "(无标题)", empty: "还没有任何记录。",
   },
   en: {
@@ -366,12 +415,12 @@ const I18N = {
     tableH: "Top items, minutes per day (darker = more)",
     trendSec: "Weekly <em>trends</em>", trendH: "Average per day, by week (days with records only; colours compare within each row)",
     trendNote: "If the last week isn't over yet, its averages will still change.",
-    study: "Study", fun: "Fun", other: "Other", studyFocus: "Focus while studying",
+    other: "Other", catFocus: n => `Focus during ${n}`, dailyAvg: n => `${n} · daily avg`,
     goal: m => `Goal ${m}`, limit: m => `Limit ${m}`, left: m => `${m} to go`, reached: "Goal reached ✓",
     over: m => `${m} over`, remain: m => `${m} left`, noGoal: "No goal set", share: p => `${p}% of today`,
-    goalItem: (g, m) => `${g} at most ${m}`, topH: "Most used", top3: "Top 3",
+    limitsH: "App <em>limits</em>", limitsSub: "Settings → Reminders", contMax: m => `${m} in a row max`, noDaily: "No daily limit", topH: "Most used", top3: "Top 3",
     noCats: "No categories yet: tray icon (bottom right) → Settings → Categories.",
-    noGoals: "No daily goals yet: tray icon → Settings → Goals.",
+    noGoals: "No daily goals yet: tray icon → Settings → Categories & goals.",
     unitMin: "min", hm: (h, m) => `${h}h ${m}m`, min: m => `${m} min`, hmShort: (h, m) => `${h}h${m}m`, mShort: m => `${m}m`,
     month: (y, m) => `${MONTHS[m]} ${y}`, wdMon: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
     wdSun: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
@@ -383,10 +432,9 @@ const I18N = {
     longest: m => `Longest ${m}`, longestAt: (g, c) => `Longest: ${g}, from ${c}`, times: n => `${n}`,
     perHour: "Switches per hour", cont: t => `${t} straight`,
     weekCmp: r => `Week <em>view</em> <span class="muted">${r}</span>`, noRecord: "No records", noWeek: "No records this week.",
-    funOver: "Fun over", studyOk: "✓ Study goal", funOk: "✓ Within limit",
+    catOver: n => `${n} over`, goalsMet: "✓ Goals met", withinLimit: "✓ Within limits",
     cellTip: (d, g, t) => `${d}  ${g}: ${t}`, total: "Total (all)",
     switches: "Switches per hour", weekOf: s => `Wk of ${s}`, daysRec: n => `${n} day(s) with records`,
-    studyAvg: "Study · daily avg", funAvg: "Fun · daily avg",
     nItems: n => `${n} page(s)/window(s)`, untitled: "(untitled)", empty: "No records yet.",
   },
 };
@@ -409,7 +457,7 @@ function setLang(l) {
   if (!$("cal").hidden) renderCal();
 }
 
-const COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(i => `var(--c${i})`);
+const COLORS = [1, 2, 3, 4, 5, 6].map(i => `var(--c${i})`);
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, kids = []) => {
   const e = Object.assign(document.createElement(tag), props);
@@ -556,23 +604,24 @@ function renderOverview(day, segs, active, idle, f, start, span, byGroup) {
   const m = Math.round(active / 60);
   $("bigTotal").replaceChildren(...(Math.floor(m / 60) ? [String(Math.floor(m / 60)), el("small", { textContent: "h" })] : []),
     String(m % 60), el("small", { textContent: "m" }));
-  const c = catTotals(day), all = c.study + c.fun + c.other || 1;
-  $("catBar").replaceChildren(...["study", "fun", "other"].filter(k => c[k]).map(k => {
+  const c = catTotals(day), all = KEYS.reduce((x, k) => x + c[k], 0) || 1, pins = pinnedCats(c);
+  $("catBar").replaceChildren(...KEYS.filter(k => c[k]).map(k => {
     const d = el("div"); d.style.flex = c[k]; d.style.background = CAT_COLOR[k];
-    return tipOn(d, `${t(k)}  ${fmt(c[k])} (${Math.round(c[k] / all * 100)}%)`);
+    return tipOn(d, `${catName(k)}  ${fmt(c[k])} (${Math.round(c[k] / all * 100)}%)`);
   }));
-  $("catLegend").replaceChildren(...["study", "fun", "other"].map(k => {
+  $("catLegend").replaceChildren(...KEYS.filter(k => c[k] || k === "other" || pins.includes(k)).map(k => {
     const i = el("i"); i.style.background = CAT_COLOR[k];
-    return el("span", {}, [i, `${t(k)} ${fmtS(c[k])}`]);
+    return el("span", {}, [i, `${catName(k)} ${fmtS(c[k])}`]);
   }));
   const first = segs.length ? clock(segs[0][0]) : "-", last = segs.length ? clock(segs[segs.length - 1][1]) : "-";
   const facts = [[t("firstLast"), `${first} – ${last}`], [t("away"), fmtS(idle)],
                  [t("perHour"), f.active ? t("times", Math.round(f.perHour)) : "-"]];
-  if (f.studyAct) facts.push([t("studyFocus"), Math.round(f.studyScore * 100) + "%"]);
-  $("facts").replaceChildren(...facts.map(([k, v]) => el("div", {}, [k, el("b", { textContent: v })])));
+  if (f.studyAct) facts.push([t("catFocus", catName(FOCUS_CAT)), Math.round(f.studyScore * 100) + "%"]);
+  $("facts").replaceChildren(...facts.map(([k, v]) => el("div", {}, [el("span", { className: "fk", textContent: k, title: k }),
+    el("b", { textContent: v })])));
+  renderLimits(day);
 
-  const g = SET.goals || {}, mins = x => fmtS(x * 60);
-  // 学习：半圆仪表（离目标还差多少）
+  const mins = x => fmtS(x * 60);
   const head = (a, b) => el("div", { className: "h" }, [el("span", { textContent: a }), el("span", { textContent: b })]);
   const big = s => { const mm = Math.round(s / 60), h = Math.floor(mm / 60), v = el("div", { className: "v" });
     v.append(...(h ? [String(h), el("small", { textContent: "h" }), String(mm % 60).padStart(2, "0"), el("small", { textContent: "m" })]
@@ -580,31 +629,36 @@ function renderOverview(day, segs, active, idle, f, start, span, byGroup) {
     return v; };
   const share = k => { const p = Math.round(c[k] / all * 100), bar = el("div", { className: "share" }, [el("div")]);
     bar.firstChild.style.width = p + "%"; return [bar, el("div", { className: "foot", textContent: t("share", p) })]; };
-  if (g.study_min > 0) {
-    const goal = g.study_min * 60, p = Math.min(c.study / goal, 1), pct = Math.round(c.study / goal * 100);
-    const gs = svg("svg", { class: "gauge", viewBox: "0 0 100 56" });
-    gs.append(svg("path", { d: "M8 50 A42 42 0 0 1 92 50", fill: "none", stroke: "rgba(0,0,0,.16)", "stroke-width": 11, "stroke-linecap": "round" }));
-    if (p > 0) gs.append(svg("path", { d: "M8 50 A42 42 0 0 1 92 50", fill: "none", stroke: "#0b0b0e", "stroke-width": 11,
-      "stroke-linecap": "round", pathLength: 100, "stroke-dasharray": `${p * 100} 200` }));
-    const tx = svg("text", { x: 50, y: 49, "text-anchor": "middle" }); tx.textContent = pct + "%"; gs.append(tx);
-    $("tStudy").replaceChildren(head(t("study"), t("goal", mins(g.study_min))), el("div", { className: "gauge-row" }, [big(c.study), gs]),
-      el("div", { className: "foot", textContent: c.study >= goal ? t("reached") : t("left", fmt(goal - c.study)) }));
-  } else $("tStudy").replaceChildren(head(t("study"), t("noGoal")), big(c.study), ...share("study"));
-
-  // 娱乐：带上限刻度的横条，超出的部分画斜纹
-  if (g.fun_max > 0) {
-    const goal = g.fun_max * 60, over = c.fun > goal, scale = over ? c.fun : goal * 1.25;
-    const lim = el("div", { className: "limit" }), x = goal / scale * 100;
-    const fill = el("div", { className: "fill" }); fill.style.width = (Math.min(c.fun, goal) / scale * 100) + "%";
-    if (over) fill.style.borderRadius = "7px 0 0 7px";
-    lim.append(fill);
-    if (over) { const o = el("div", { className: "over" }); o.style.left = x + "%"; lim.append(o); }
-    const mk = el("div", { className: "mark" }, [el("span", { textContent: t("limit", mins(g.fun_max)) })]);
-    mk.style.left = x + "%";
-    mk.firstChild.style[x > 60 ? "right" : "left"] = "6px";
-    lim.append(mk);
-    $("tFun").replaceChildren(head(t("fun"), over ? t("over", fmtS(c.fun - goal)) : t("remain", fmtS(goal - c.fun))), big(c.fun), lim);
-  } else $("tFun").replaceChildren(head(t("fun"), t("noGoal")), big(c.fun), ...share("fun"));
+  ["tA", "tB"].forEach((id, n) => {
+    const k = pins[n], box = $(id), used = c[k] || 0, g = goalOf(k);
+    box.hidden = !k;
+    if (!k) return;
+    box.style.setProperty("--c", CAT_COLOR[k]);
+    if (g && g.goal === "min") {
+      // 每天至少：半圆仪表（离目标还差多少）
+      const goal = g.minutes * 60, p = Math.min(used / goal, 1), pct = Math.round(used / goal * 100);
+      const gs = svg("svg", { class: "gauge", viewBox: "0 0 100 56" });
+      gs.append(svg("path", { d: "M8 50 A42 42 0 0 1 92 50", fill: "none", stroke: "rgba(0,0,0,.16)", "stroke-width": 11, "stroke-linecap": "round" }));
+      if (p > 0) gs.append(svg("path", { d: "M8 50 A42 42 0 0 1 92 50", fill: "none", stroke: "#0b0b0e", "stroke-width": 11,
+        "stroke-linecap": "round", pathLength: 100, "stroke-dasharray": `${p * 100} 200` }));
+      const tx = svg("text", { x: 50, y: 49, "text-anchor": "middle" }); tx.textContent = pct + "%"; gs.append(tx);
+      box.replaceChildren(head(catName(k), t("goal", mins(g.minutes))), el("div", { className: "gauge-row" }, [big(used), gs]),
+        el("div", { className: "foot", textContent: used >= goal ? t("reached") : t("left", fmt(goal - used)) }));
+    } else if (g) {
+      // 每天最多：带上限刻度的横条，超出的部分画斜纹
+      const goal = g.minutes * 60, over = used > goal, scale = over ? used : goal * 1.25;
+      const lim = el("div", { className: "limit" }), x = goal / scale * 100;
+      const fill = el("div", { className: "fill" }); fill.style.width = (Math.min(used, goal) / scale * 100) + "%";
+      if (over) fill.style.borderRadius = "7px 0 0 7px";
+      lim.append(fill);
+      if (over) { const o = el("div", { className: "over" }); o.style.left = x + "%"; lim.append(o); }
+      const mk = el("div", { className: "mark" }, [el("span", { textContent: t("limit", mins(g.minutes)) })]);
+      mk.style.left = x + "%";
+      mk.firstChild.style[x > 60 ? "right" : "left"] = "6px";
+      lim.append(mk);
+      box.replaceChildren(head(catName(k), over ? t("over", fmtS(used - goal)) : t("remain", fmtS(goal - used))), big(used), lim);
+    } else box.replaceChildren(head(catName(k), t("noGoal")), big(used), ...share(k));
+  });
 
   // 专注度：一天的专注时间带
   const L = f.longest;
@@ -629,18 +683,29 @@ function renderOverview(day, segs, active, idle, f, start, span, byGroup) {
       el("span", { className: "t num", textContent: fmtS(o.total) })]);
   }) : [el("div", { className: "empty", textContent: t("noDay") })]));
 
-  // 单个项目的每日上限（设置 → 提醒 里填了“每天最多”的）
-  const use = perDay[day] || {};
-  $("items").replaceChildren(...(SET.limits || []).filter(l => l.daily > 0).map(l => {
-    const used = use[l.item] || 0, goal = l.daily * 60, over = used > goal;
-    const bar = el("div"); bar.style.width = Math.min(used / goal, 1) * 100 + "%"; bar.style.background = over ? "var(--fun)" : "var(--soft)";
-    return el("div", { className: "goal-row" }, [el("span", { textContent: t("goalItem", gname(l.item), fmtS(goal)) }),
-      el("div", { className: "track" }, [bar]), el("b", { className: over ? "over" : "", textContent: fmtS(used) })]);
-  }));
-  const hints = [];
-  if (!Object.keys(SET.categories).length) hints.push(t("noCats"));
-  if (!(g.study_min > 0) && !(g.fun_max > 0)) hints.push(t("noGoals"));
+  // 只有一个分类都还没归的时候（刚开始用），提示一下去哪里归类
+  const hints = Object.keys(SET.categories).length ? [] : [t("noCats")];
   $("hint").hidden = !hints.length; $("hint").textContent = hints.join("  ");
+}
+
+// 单项上限：设置 → 提醒 里给某一项设的限时。超了的排前面，其次是用得最接近上限的
+function renderLimits(day) {
+  const lims = (SET.limits || []).filter(l => l.item && (l.daily > 0 || l.continuous > 0));
+  $("limitsBoard").hidden = !lims.length;
+  $("two").classList.toggle("has-limits", lims.length > 0);
+  const use = perDay[day] || {};
+  const rows = lims.map(l => ({ l, used: use[l.item] || 0, goal: (l.daily || 0) * 60 }))
+    .sort((a, b) => (b.goal ? b.used / b.goal : -1) - (a.goal ? a.used / a.goal : -1) || b.used - a.used);
+  $("limits").replaceChildren(...rows.map(({ l, used, goal }) => {
+    const over = goal && used > goal, bar = el("div");
+    bar.style.width = goal ? Math.min(used / goal, 1) * 100 + "%" : "0";
+    const sub = [l.continuous > 0 ? t("contMax", fmtS(l.continuous * 60)) : "", goal ? "" : t("noDaily")].filter(Boolean).join(" · ");
+    const v = el("div", { className: "v" }, [el("b", { textContent: fmtS(used) })]);
+    if (goal) v.append(` / ${fmtS(goal)}`);
+    return el("div", { className: "lr" + (over ? " over" : "") }, [
+      el("div", { className: "n", title: gname(l.item) }, [gname(l.item), ...(sub ? [el("small", { textContent: sub })] : [])]),
+      el("div", { className: "track" }, [bar]), v]);
+  }));
 }
 
 // 环形图：选中那天按网站 / 程序的占比，前 6 项 + 其他
@@ -714,7 +779,7 @@ function focusOf(d) {
   const active = runs.reduce((s, r) => s + r.act, 0);
   const deep = runs.filter(r => r.b - r.a >= FOCUS_MIN);
   const longest = runs.reduce((m, r) => (!m || r.b - r.a > m.b - m.a) ? r : m, null);
-  const study = runs.filter(r => catOf(r.g) === "study"), studyAct = study.reduce((s, r) => s + r.act, 0);
+  const study = FOCUS_CAT ? runs.filter(r => catOf(r.g) === FOCUS_CAT) : [], studyAct = study.reduce((s, r) => s + r.act, 0);
   return focusCache[d] = {
     runs, deep, longest, active, studyAct,
     studyScore: studyAct ? study.filter(r => r.b - r.a >= FOCUS_MIN).reduce((s, r) => s + r.act, 0) / studyAct : 0,
@@ -723,7 +788,7 @@ function focusOf(d) {
   };
 }
 function catTotals(d) {
-  const c = { study: 0, fun: 0, other: 0 };
+  const c = Object.fromEntries(KEYS.map(k => [k, 0]));
   for (const [g, v] of Object.entries(perDay[d] || {})) c[catOf(g)] += v;
   return c;
 }
@@ -744,28 +809,30 @@ function showWeek(mon) {
 
 // 每天一竖列（像七日天气）：按学习 / 娱乐 / 其他叠起来，点一下切到那天
 function renderWeek(week) {
-  const max = Math.max(...week.map(dayTotal), 1), g = SET.goals || {};
+  const max = Math.max(...week.map(dayTotal), 1);
   $("week").replaceChildren(...week.map(d => {
     const has = d in DATA, c = catTotals(d), tot = dayTotal(d);
-    const col = el("div", { className: "col" }, has ? ["study", "fun", "other"].filter(k => c[k]).map(k => {
+    const col = el("div", { className: "col" }, has ? KEYS.filter(k => c[k]).map(k => {
       const i = el("i"); i.style.height = Math.max(c[k] / max * 140 - 3, 3) + "px"; i.style.background = CAT_COLOR[k]; return i;
     }) : []);
     let goal = " ", gc = "";
-    if (has && g.fun_max > 0 && c.fun > g.fun_max * 60) { goal = t("funOver"); gc = "var(--fun)"; }
-    else if (has && g.study_min > 0 && c.study >= g.study_min * 60) { goal = t("studyOk"); gc = "var(--study)"; }
-    else if (has && g.fun_max > 0) { goal = t("funOk"); gc = "var(--study)"; }
+    const maxes = CAT_IDS.filter(k => goalOf(k)?.goal === "max"), mins_ = CAT_IDS.filter(k => goalOf(k)?.goal === "min");
+    const over = maxes.find(k => c[k] > goalOf(k).minutes * 60);
+    if (has && over) { goal = t("catOver", catName(over)); gc = CAT_COLOR[over]; }
+    else if (has && mins_.length && mins_.every(k => c[k] >= goalOf(k).minutes * 60)) { goal = t("goalsMet"); gc = "var(--soft)"; }
+    else if (has && maxes.length) { goal = t("withinLimit"); gc = "var(--soft)"; }
     const gl = el("div", { className: "goal", textContent: goal }); gl.style.color = gc;
     const b = el("button", { className: ["day", has ? "has" : "none", d === selectedDay && "sel"].filter(Boolean).join(" ") }, [
       el("div", { className: "d", textContent: d === todayStr ? t("today") : t("wd", wday(d)) }),
       el("div", { className: "dt", textContent: t("md", d) }), col,
       el("div", { className: "tot", textContent: has ? fmtS(tot) : "–" }), gl]);
-    if (has) { b.onclick = () => selectDay(d); tipOn(b, ["study", "fun", "other"].map(k => `${t(k)}  ${fmt(c[k])}`).join("\n")); }
+    if (has) { b.onclick = () => selectDay(d); tipOn(b, KEYS.filter(k => c[k]).map(k => `${catName(k)}  ${fmt(c[k])}`).join("\n")); }
     else b.disabled = true;
     return b;
   }));
-  $("dayLegend").replaceChildren(...["study", "fun", "other"].map(k => {
+  $("dayLegend").replaceChildren(...KEYS.map(k => {
     const i = el("i"); i.style.background = CAT_COLOR[k];
-    return el("span", {}, [i, t(k)]);
+    return el("span", {}, [i, catName(k)]);
   }));
 }
 
@@ -788,9 +855,9 @@ function renderTable(week) {
       heat(td, v / max);
       return td;
     })]));
-  const catRows = ["study", "fun"].map(k => {
+  const catRows = CAT_IDS.filter(k => week.some(d => catTotals(d)[k])).map(k => {
     const vals = week.map(d => d in DATA ? catTotals(d)[k] : null), mx = Math.max(...vals, 1);
-    return el("tr", { className: "head-row" }, [el("td", { className: "name", textContent: t(k) }), ...vals.map(v => {
+    return el("tr", { className: "head-row" }, [el("td", { className: "name", textContent: catName(k) }), ...vals.map(v => {
       const td = el("td", { className: "cell", textContent: v === null ? "–" : Math.round(v / 60) });
       if (v) { td.style.background = `color-mix(in srgb, ${CAT_COLOR[k]} ${Math.round(15 + v / mx * 85)}%, #16161a)`;
                if (v / mx > 0.45) td.style.color = "var(--ink)"; }
@@ -810,7 +877,8 @@ function renderTrend() {
   const avg = (w, f) => w.days.reduce((s, d) => s + f(d), 0) / w.days.length;
 
   // 折线：一个纵轴（分钟），每个点可以悬停看数字，最后一个点直接标数字
-  const lines = [["study", w => avg(w, d => catTotals(d).study) / 60], ["fun", w => avg(w, d => catTotals(d).fun) / 60]];
+  const used = CAT_IDS.filter(k => daysAsc.some(d => catTotals(d)[k]));
+  const lines = used.map(k => [k, w => avg(w, d => catTotals(d)[k]) / 60]);
   const W = 1000, H = 220, padL = 46, padR = 46, padT = 26, padB = 30;
   const vals = lines.map(([, f]) => weeks.map(f)), top = Math.max(...vals.flat(), 10);
   const step = top > 240 ? 60 : top > 120 ? 30 : top > 60 ? 20 : 10, ymax = Math.ceil(top / step) * step;
@@ -824,28 +892,27 @@ function renderTrend() {
   weeks.forEach((w, i) => { if (i % every === 0 || i === weeks.length - 1) {
     const tx = svg("text", { x: X(i), y: H - 6, "text-anchor": "middle" }); tx.textContent = t("weekOf", t("md", w.mon)); root.append(tx); } });
   lines.forEach(([k], li) => {
-    const pts = vals[li].map((v, i) => `${X(i)},${Y(v)}`).join(" "), color = k === "study" ? "#5fe0c8" : "#ff6b8b";
+    const pts = vals[li].map((v, i) => `${X(i)},${Y(v)}`).join(" "), color = CAT_COLOR[k];
     root.append(svg("polyline", { points: pts, fill: "none", stroke: color, "stroke-width": 2.5, "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" }));
     vals[li].forEach((v, i) => {
       const hit = svg("circle", { cx: X(i), cy: Y(v), r: 14, fill: "transparent" });
-      tipOn(hit, `${t("weekOf", t("md", weeks[i].mon))}\n${t(k)}: ${fmt(v * 60)} / ${lang === "zh" ? "天" : "day"}`);
+      tipOn(hit, `${t("weekOf", t("md", weeks[i].mon))}\n${catName(k)}: ${fmt(v * 60)} / ${lang === "zh" ? "天" : "day"}`);
       root.append(svg("circle", { cx: X(i), cy: Y(v), r: 5, fill: color, stroke: "#0f0f12", "stroke-width": 2, "vector-effect": "non-scaling-stroke" }), hit);
     });
     const lv = vals[li].at(-1), lab = svg("text", { x: X(weeks.length - 1), y: Y(lv) - 12, "text-anchor": "middle", class: "lab" });
     lab.textContent = fmtS(lv * 60); root.append(lab);
   });
   $("trendChart").replaceChildren(root);
-  $("trendLegend").replaceChildren(...[["study", "studyAvg"], ["fun", "funAvg"]].map(([k, l]) => {
-    const i = el("i"); i.style.background = CAT_COLOR[k]; return el("span", {}, [i, t(l)]);
+  $("trendLegend").replaceChildren(...used.map(k => {
+    const i = el("i"); i.style.background = CAT_COLOR[k]; return el("span", {}, [i, t("dailyAvg", catName(k))]);
   }));
 
   // 详细的表
   const items = Object.entries(grand).sort((x, y) => y[1] - x[1]).slice(0, 10).map(([g]) => g);
   const rows = [
     [t("active"), w => avg(w, dayTotal) / 60, v => Math.round(v), true],
-    [t("study"), w => avg(w, d => catTotals(d).study) / 60, v => Math.round(v), true],
-    [t("fun"), w => avg(w, d => catTotals(d).fun) / 60, v => Math.round(v), true],
-    [t("studyFocus"), w => avg(w, d => focusOf(d).studyScore) * 100, v => Math.round(v) + "%", true],
+    ...used.map(k => [catName(k), w => avg(w, d => catTotals(d)[k]) / 60, v => Math.round(v), true]),
+    ...(FOCUS_CAT ? [[t("catFocus", catName(FOCUS_CAT)), w => avg(w, d => focusOf(d).studyScore) * 100, v => Math.round(v) + "%", true]] : []),
     [t("focus"), w => avg(w, d => focusOf(d).score) * 100, v => Math.round(v) + "%", true],
     [t("switches"), w => avg(w, d => focusOf(d).perHour), v => Math.round(v), true],
     ...items.map(g => [gname(g), w => avg(w, d => (perDay[d] || {})[g] || 0) / 60, v => Math.round(v) || "–", false]),

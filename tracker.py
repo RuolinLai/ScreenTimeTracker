@@ -286,8 +286,8 @@ class Reminder:
     """四种提醒（设置都在 settings.json）：
     1. 某一项连着用太久（limits 的 continuous）。中间切走不到 5 分钟不算断开。
     2. 某一项今天总共用太久（limits 的 daily），而且现在还在用。
-    3. 娱乐类今天总共用太久（goals.fun_max），而且现在还在玩。
-    4. 今天学习时间达到目标（goals.study_min），只提醒一次。
+    3. 设了"每天最多"的分类（比如娱乐）今天总共用太久，而且现在还在用。
+    4. 设了"每天至少"的分类（比如学习）今天达到目标，只提醒一次。
     1~3 提醒过之后还在用，每 15 分钟再提醒一次。"""
 
     def __init__(self):
@@ -300,6 +300,9 @@ class Reminder:
 
         def say(kind, **kw):
             notify(S.tr(lang, kind + "_title", **kw), S.tr(lang, kind + "_text", **kw))
+
+        cat = S.category(s, g)
+        cdef = S.cat_def(s, cat) or {}
 
         if day != self.day:
             self.day, self.next = day, {}
@@ -318,18 +321,20 @@ class Reminder:
 
         # 2、3. 每天上限：超过了并且正在用才提醒
         checks = [("daily", "item:" + g, today.get(g, 0), float(rule.get("daily") or 0) * 60)]
-        if S.category(s, g) == "fun":
-            checks.append(("fun", "fun", cats.get("fun", 0), float(s["goals"].get("fun_max") or 0) * 60))
+        if cdef.get("goal") == "max":
+            checks.append(("cat_over", "max:" + cat, cats.get(cat, 0), float(cdef.get("minutes") or 0) * 60))
         for kind, key, used, limit in checks:
             if limit and used >= self.next.get(key, limit):
-                say(kind, g=g, m=int(used // 60), limit=int(limit // 60))
+                say(kind, g=g, c=S.cat_name(s, cat, lang), m=int(used // 60), limit=int(limit // 60))
                 self.next[key] = used + REPEAT
 
-        # 4. 学习目标完成
-        goal = float(s["goals"].get("study_min") or 0) * 60
-        if goal and cats.get("study", 0) >= goal and "study" not in self.next:
-            say("study", m=int(cats["study"] // 60), limit=int(goal // 60))
-            self.next["study"] = True
+        # 4. "每天至少"的目标完成
+        for c in s["cats"]:
+            goal = float(c.get("minutes") or 0) * 60
+            key = "min:" + c["id"]
+            if c.get("goal") == "min" and goal and cats.get(c["id"], 0) >= goal and key not in self.next:
+                say("cat_done", c=S.cat_name(s, c["id"], lang), m=int(cats[c["id"]] // 60), limit=int(goal // 60))
+                self.next[key] = True
 
 
 # ---------------- 报告 ----------------
@@ -480,7 +485,7 @@ def report():
     names = json.dumps(app_names(groups), ensure_ascii=False).replace("</", "<\\/")
     html = html.replace("/*__NAMES__*/{}", names)
     st = S.load()
-    cfg = json.dumps({k: st[k] for k in ("categories", "goals", "limits")}, ensure_ascii=False)
+    cfg = json.dumps({k: st[k] for k in ("cats", "pinned", "categories", "limits")}, ensure_ascii=False)
     html = html.replace("/*__SETTINGS__*/{}", cfg.replace("</", "<\\/"))
     out = os.path.join(HERE, "report.html")
     with open(out, "w", encoding="utf-8") as f:

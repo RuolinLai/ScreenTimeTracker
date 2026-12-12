@@ -3,8 +3,12 @@
 
     {
       "language": "auto",                       # auto / zh / en，托盘、设置窗口、通知用的语言
-      "categories": {"Google Docs": "study"},   # 分组名 -> study（学习）/ fun（娱乐）；没写的算 other（其他）
-      "goals": {"study_min": 120, "fun_max": 60},   # 每天学习至少 / 娱乐最多几分钟，0 表示不设
+      "cats": [                                  # 分类：可以增删、改名、换颜色
+        {"id": "study", "name": "", "color": "#5fe0c8", "goal": "min", "minutes": 120},   # name 空 = 用默认名字
+        {"id": "fun", "name": "", "color": "#ff6b8b", "goal": "max", "minutes": 60},      # goal: none / min / max
+      ],
+      "pinned": ["study", "fun"],                # 报告和托盘面板上面那两个彩色大块显示哪两个分类
+      "categories": {"Google Docs": "study"},   # 分组名 -> 分类 id；没写的算 other（其他）
       "limits": [{"item": "第五人格", "continuous": 40, "daily": 60}]   # 某一项连着 / 每天最多几分钟，0 表示不设
     }
 
@@ -18,11 +22,24 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS_FILE = os.path.join(HERE, "settings.json")
 OLD_REMIND_FILE = os.path.join(HERE, "reminders.txt")   # 旧版的提醒设置，第一次运行时搬进 settings.json
-CATEGORIES = ("study", "fun", "other")
+# 分类可选的颜色（在黑底上，相邻两种色弱也分得清）
+PALETTE = ["#5fe0c8", "#6aa8ff", "#ff6b8b", "#f2c46d", "#b4a6ff", "#ff9f5a", "#e58cf0", "#9be07a"]
+OTHER_COLOR = "#62626b"
+CAT_NAMES = {
+    "zh": {"study": "学习", "work": "工作", "fun": "娱乐", "social": "社交", "other": "其他"},
+    "en": {"study": "Study", "work": "Work", "fun": "Fun", "social": "Social", "other": "Other"},
+}
+
+
+def default_cats():
+    return [{"id": "study", "name": "", "color": PALETTE[0], "goal": "min", "minutes": 0},
+            {"id": "work", "name": "", "color": PALETTE[1], "goal": "none", "minutes": 0},
+            {"id": "fun", "name": "", "color": PALETTE[2], "goal": "max", "minutes": 0},
+            {"id": "social", "name": "", "color": PALETTE[3], "goal": "none", "minutes": 0}]
 
 
 def default():
-    return {"language": "auto", "categories": {}, "goals": {"study_min": 0, "fun_max": 0}, "limits": []}
+    return {"language": "auto", "cats": default_cats(), "pinned": ["study", "fun"], "categories": {}, "limits": []}
 
 
 def _migrate():
@@ -59,7 +76,12 @@ def load():
         return default()   # 文件坏了就先用默认值，不让记录程序停下来
     s = default()
     s.update({k: v for k, v in data.items() if k in s})
-    s["goals"] = {**default()["goals"], **(data.get("goals") or {})}
+    if "cats" not in data:   # 旧版只有学习 / 娱乐两个固定分类，目标写在 goals 里
+        old = data.get("goals") or {}
+        for c in s["cats"]:
+            c["minutes"] = int({"study": old.get("study_min"), "fun": old.get("fun_max")}.get(c["id"]) or 0)
+    ids = {c["id"] for c in s["cats"]}
+    s["pinned"] = [p for p in s["pinned"] if p in ids][:2]
     return s
 
 
@@ -95,16 +117,53 @@ def language(s):
     return "zh" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x04 else "en"   # 0x04 = 中文
 
 
+def cat_ids(s):
+    return [c["id"] for c in s["cats"]]
+
+
 def category(s, group):
+    """这一项（分组）属于哪个分类；没归类、或者分类被删了，都算 other"""
     c = s["categories"].get(group, "other")
-    return c if c in CATEGORIES else "other"
+    return c if c in cat_ids(s) else "other"
+
+
+def cat_def(s, cid):
+    return next((c for c in s["cats"] if c["id"] == cid), None)
+
+
+def cat_name(s, cid, lang):
+    c = cat_def(s, cid)
+    if c and c.get("name"):
+        return c["name"]
+    return CAT_NAMES[lang].get(cid, cid)
+
+
+def cat_color(s, cid):
+    c = cat_def(s, cid)
+    return c["color"] if c else OTHER_COLOR
+
+
+def pinned(s, totals=None):
+    """上面两个彩色大块显示的分类：设置里选的；不够两个就用今天用得最多的补上"""
+    ids = [p for p in s.get("pinned", []) if cat_def(s, p)][:2]
+    rest = sorted((c for c in cat_ids(s) if c not in ids), key=lambda c: -(totals or {}).get(c, 0))
+    return (ids + rest)[:2]
+
+
+def new_cat(s):
+    n = 1
+    while cat_def(s, f"c{n}"):
+        n += 1
+    used = {c["color"] for c in s["cats"]}
+    color = next((p for p in PALETTE if p not in used), PALETTE[len(s["cats"]) % len(PALETTE)])
+    return {"id": f"c{n}", "name": "", "color": color, "goal": "none", "minutes": 0}
 
 
 # ---------------- 托盘、通知、设置窗口用到的文字 ----------------
 
 TEXT = {
     "zh": {
-        "today": "今天：在用 {total}（学习 {study}，娱乐 {fun}）",
+        "today": "今天：在用 {total}（{cats}）",
         "paused_tip": "已暂停记录",
         "app": "屏幕时间", "today_label": "今天在用", "recording": "记录中", "paused": "已暂停",
         "top_today": "今天用得最多", "nothing_today": "今天还没有记录", "study": "学习", "fun": "娱乐", "other": "其他",
@@ -117,8 +176,8 @@ TEXT = {
         "open_report": "打开报告", "settings": "设置…", "pause": "暂停记录", "resume": "继续记录", "quit": "退出",
         "cont_title": "{g} 已经连着用了 {m} 分钟", "cont_text": "站起来活动一下，或者换件事做吧。",
         "daily_title": "{g} 今天已经用了 {m} 分钟", "daily_text": "超过你给自己定的每天 {limit} 分钟了。",
-        "fun_title": "今天娱乐已经 {m} 分钟了", "fun_text": "超过你给自己定的每天 {limit} 分钟了。",
-        "study_title": "今天的学习目标完成了！", "study_text": "已经学习 {m} 分钟，目标是 {limit} 分钟。",
+        "cat_over_title": "今天{c}已经 {m} 分钟了", "cat_over_text": "超过你给自己定的每天 {limit} 分钟了。",
+        "cat_done_title": "今天的{c}目标完成了！", "cat_done_text": "{c}已经 {m} 分钟，目标是 {limit} 分钟。",
         # 设置窗口
         "win_title": "设置 - 电脑使用记录",
         "tab_cat": "分类", "tab_goal": "目标", "tab_limit": "提醒", "tab_general": "通用",
@@ -137,7 +196,7 @@ TEXT = {
         "minutes": "{m} 分钟（最近 30 天）",
     },
     "en": {
-        "today": "Today: {total} active (study {study}, fun {fun})",
+        "today": "Today: {total} active ({cats})",
         "paused_tip": "Recording paused",
         "app": "Screen Time", "today_label": "Active today", "recording": "Recording", "paused": "Paused",
         "top_today": "Most used today", "nothing_today": "Nothing recorded yet today", "study": "Study", "fun": "Fun",
@@ -152,8 +211,8 @@ TEXT = {
         "cont_title": "You've been on {g} for {m} minutes straight",
         "cont_text": "Time to stand up, stretch, or switch to something else.",
         "daily_title": "{m} minutes on {g} today", "daily_text": "That's over your daily limit of {limit} minutes.",
-        "fun_title": "{m} minutes of fun today", "fun_text": "That's over your daily limit of {limit} minutes.",
-        "study_title": "Today's study goal is done!", "study_text": "{m} minutes of study so far (goal: {limit}).",
+        "cat_over_title": "{m} minutes of {c} today", "cat_over_text": "That's over your daily limit of {limit} minutes.",
+        "cat_done_title": "Today's {c} goal is done!", "cat_done_text": "{m} minutes of {c} so far (goal: {limit}).",
         "win_title": "Settings - Screen Time Tracker",
         "tab_cat": "Categories", "tab_goal": "Goals", "tab_limit": "Reminders", "tab_general": "General",
         "cat_hint": "Pick a category for each item used in the last 30 days. The report totals by category and measures focus while studying.",

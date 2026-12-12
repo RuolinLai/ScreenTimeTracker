@@ -56,6 +56,7 @@ C = CLASSIC
 
 ICON_FONT = "Segoe Fluent Icons"
 ICONS = {   # Segoe Fluent Icons 里的图标
+    "down": "\ue70d",
     "chart": "", "settings": "", "pause": "", "play": "", "power": "",
     "tag": "", "flag": "", "bell": "", "globe": "", "folder": "",
     "add": "", "delete": "", "search": "", "check": "", "clock": "",
